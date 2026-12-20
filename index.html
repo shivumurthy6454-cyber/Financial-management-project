@@ -1,0 +1,879 @@
+<title>Financial management</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Accounts and expense tracker with a profit and loss statement, a month by month schedule of every ledger account, an entry ledger for adding income and expenses, and a balance sheet. Pick any month and any financial year. Works in rupees or dollars. Similar to a small accounting or bookkeeping workbook.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+:root{
+  /* Layout: sticky period bar on top, tab row, one working pane below. Dense tables, calm surfaces. */
+  --bg:#eef1f4; --surface:#ffffff; --surface2:#f6f8fa; --line:#dde3e9; --line2:#c9d2db;
+  --ink:#16212c; --muted:#5d6b79; --accent:#0e6f6a; --accent-ink:#ffffff; --accent-soft:#dcefed;
+  --good:#12794f; --bad:#b4261f; --warn:#9a6200; --rev:#0e6f6a; --exp:#c2643a; --net:#233a52;
+  --shadow:0 1px 2px rgba(20,33,44,.06);
+  --f-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif; --f-num:'Space Grotesk','Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f161d; --surface:#17212b; --surface2:#1c2833; --line:#2a3744; --line2:#38485a;
+  --ink:#e6edf3; --muted:#92a1b0; --accent:#4cc3bb; --accent-ink:#06211f; --accent-soft:#16363a;
+  --good:#4fd08e; --bad:#ff8a80; --warn:#e8b04a; --rev:#4cc3bb; --exp:#e8885c; --net:#9ec1e6; --shadow:none; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f161d; --surface:#17212b; --surface2:#1c2833; --line:#2a3744; --line2:#38485a;
+  --ink:#e6edf3; --muted:#92a1b0; --accent:#4cc3bb; --accent-ink:#06211f; --accent-soft:#16363a;
+  --good:#4fd08e; --bad:#ff8a80; --warn:#e8b04a; --rev:#4cc3bb; --exp:#e8885c; --net:#9ec1e6; --shadow:none; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1280px;margin:0 auto}
+.num{font-variant-numeric:tabular-nums;font-family:var(--f-num)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);padding:12px 0 8px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.grp{display:flex;align-items:center;gap:6px;min-width:0}
+.sel,.inp{background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:7px 10px;min-height:36px;max-width:100%}
+.sel:focus-visible,.inp:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btn{background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:7px 12px;min-height:36px;cursor:pointer;font-weight:500}
+.btn:hover{background:var(--surface2)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.pri:hover{filter:brightness(1.06)}
+.btn.sm{min-height:28px;padding:3px 9px;font-size:12.5px}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.ic{padding:7px 10px;min-width:36px}
+.seg{display:inline-flex;background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:2px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:5px 10px;border-radius:6px;cursor:pointer;color:var(--muted);font-weight:500;min-height:30px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.spacer{flex:1}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto;margin-bottom:16px;scrollbar-width:thin}
+.tabs button{border:0;background:none;padding:10px 14px;cursor:pointer;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.plabel{color:var(--muted);font-size:13px;margin:0 0 12px}
+.plabel b{color:var(--ink);font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;box-shadow:var(--shadow);min-width:0}
+.kpi .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.kpi .v{font-family:var(--f-num);font-weight:600;font-size:24px;margin:4px 0 2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kpi .d{font-size:12.5px;color:var(--muted)}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;box-shadow:var(--shadow);min-width:0}
+.card h3{margin:0 0 10px;font-size:14px;font-weight:600}
+.grid2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;margin-bottom:12px}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:7px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+thead th{background:var(--surface2);font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em;position:sticky;top:0}
+tr.grow td{font-weight:600;background:var(--surface2);cursor:pointer}
+tr.item td:first-child{padding-left:30px;color:var(--ink)}
+tr.tot td{font-weight:600;border-top:2px solid var(--line2);background:var(--surface2)}
+tr.key td{font-weight:700;font-size:14.5px;border-top:2px solid var(--ink)}
+td.z{color:var(--muted)}
+td.mn{background:color-mix(in srgb,var(--good) 16%,transparent)}
+td.mx{background:color-mix(in srgb,var(--exp) 18%,transparent)}
+td.cell{cursor:pointer}
+td.cell:hover{background:var(--accent-soft)}
+.sticky1 th:first-child,.sticky1 td:first-child{position:sticky;left:0;background:var(--surface);z-index:1;min-width:230px;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+.sticky1 thead th:first-child{background:var(--surface2);z-index:2}
+.sticky1 tr.grow td:first-child,.sticky1 tr.tot td:first-child{background:var(--surface2)}
+.caret{display:inline-block;width:14px;color:var(--muted);transition:transform .12s}
+.caret.o{transform:rotate(90deg)}
+.bars .row{display:grid;grid-template-columns:minmax(130px,1.5fr) 3fr minmax(80px,auto);gap:10px;align-items:center;margin:7px 0;font-size:13px}
+.bars .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bars .tr{height:10px;background:var(--surface2);border-radius:5px;overflow:hidden}
+.bars .fl{height:100%;background:var(--exp);border-radius:5px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 12px;align-items:end}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:0}
+.form .inp,.form .sel{width:100%;color:var(--ink)}
+.form .wide{grid-column:span 2}
+@media(max-width:520px){.form .wide{grid-column:span 1}}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 10px;align-items:center}
+.chip{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
+.pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:600}
+.pill.i{background:var(--accent-soft);color:var(--accent)} .pill.e{background:color-mix(in srgb,var(--exp) 18%,transparent);color:var(--exp)}
+.muted{color:var(--muted)}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+.sec{margin:22px 0 8px;font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.bsrow{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
+.bsrow .inp{text-align:right;width:100%;font-variant-numeric:tabular-nums}
+.bsrow.t{font-weight:600;border-bottom:2px solid var(--line2)}
+.bsrow.t span:last-child{text-align:right;padding-right:11px}
+.cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;z-index:40;font-size:13px;max-width:90vw}
+.acct{border:1px solid var(--line);border-radius:10px;margin-bottom:10px;background:var(--surface)}
+.acct>summary{padding:10px 14px;cursor:pointer;font-weight:600;display:flex;gap:10px;align-items:center}
+.acct .in{padding:4px 14px 12px;display:grid;gap:6px}
+.lrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
+textarea.inp{width:100%;min-height:110px;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+
+.bsrow.d{grid-template-columns:minmax(0,1fr) 150px 120px}
+.bsrow .usd{text-align:right;padding-right:11px;font-variant-numeric:tabular-nums}
+.bsd{margin:0 0 6px}
+.bsd summary{cursor:pointer;color:var(--accent);font-size:12.5px;padding:2px 0}
+.bsd .bd{padding:6px 0 4px;color:var(--muted);font-size:13px}
+.bsd table{margin-top:6px;font-size:12.5px}
+.ex .item{border-bottom:1px solid var(--line);padding:12px 0}
+.ex .item:last-child{border-bottom:0}
+.ex .hd{display:flex;gap:10px;justify-content:space-between;align-items:baseline;flex-wrap:wrap}
+.ex dl{display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 12px;margin:8px 0 0;font-size:13.5px}
+.ex dt{color:var(--muted)} .ex dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.mchip{display:inline-block;background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:1px 7px;margin:0 4px 4px 0;font-size:12px;font-variant-numeric:tabular-nums}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.steps li{background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13.5px}
+.steps b{display:block;margin-bottom:2px}
+@media(max-width:520px){.ex dl{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap" id="app"></div>
+<div id="toast"></div>
+
+<script>
+const SEED = {"ver":2,"groups":[{"id":"revenue","name":"Revenue","kind":"income"},{"id":"other-income","name":"Other Income","kind":"income"},{"id":"administrative-overhead","name":"Administrative Overhead","kind":"expense"},{"id":"communication-overhead","name":"Communication Overhead","kind":"expense"},{"id":"employees-overhead","name":"Employees Overhead","kind":"expense"},{"id":"financial-overhead","name":"Financial Overhead","kind":"expense"},{"id":"other-expenses","name":"Other Expenses","kind":"expense"},{"id":"forex-currency","name":"Forex & Currency","kind":"expense"},{"id":"depreciation","name":"Depreciation","kind":"expense","dep":true}],"ledgers":[{"id":"revenue/revenue-from-operations","g":"revenue","name":"Revenue from Operations"},{"id":"other-income/other-income","g":"other-income","name":"Other Income"},{"id":"administrative-overhead/audit-fees","g":"administrative-overhead","name":"Audit Fees"},{"id":"administrative-overhead/advertising-and-marketing","g":"administrative-overhead","name":"Advertising And Marketing"},{"id":"administrative-overhead/annual-amc-charges","g":"administrative-overhead","name":"Annual AMC Charges"},{"id":"administrative-overhead/background-verification-charges","g":"administrative-overhead","name":"Background Verification Charges"},{"id":"administrative-overhead/business-promotion","g":"administrative-overhead","name":"Business Promotion"},{"id":"administrative-overhead/business-meals","g":"administrative-overhead","name":"Business Meals"},{"id":"administrative-overhead/construction-services","g":"administrative-overhead","name":"Construction services"},{"id":"administrative-overhead/cable-charges","g":"administrative-overhead","name":"Cable Charges"},{"id":"administrative-overhead/consultancy-charges","g":"administrative-overhead","name":"Consultancy Charges"},{"id":"administrative-overhead/courier-charges","g":"administrative-overhead","name":"Courier Charges"},{"id":"administrative-overhead/contract-resource-others","g":"administrative-overhead","name":"Contract Resource-Others"},{"id":"administrative-overhead/diesel-charges","g":"administrative-overhead","name":"Diesel Charges"},{"id":"administrative-overhead/dsc-renewal-charges","g":"administrative-overhead","name":"DSC Renewal Charges"},{"id":"administrative-overhead/electricity-charges","g":"administrative-overhead","name":"Electricity Charges"},{"id":"administrative-overhead/event-expenses","g":"administrative-overhead","name":"Event Expenses"},{"id":"administrative-overhead/facility-management-expense","g":"administrative-overhead","name":"Facility Management Expense"},{"id":"administrative-overhead/hiring-charges","g":"administrative-overhead","name":"Hiring Charges"},{"id":"administrative-overhead/housekeeping-charges","g":"administrative-overhead","name":"Housekeeping Charges"},{"id":"administrative-overhead/insurance-general","g":"administrative-overhead","name":"Insurance-General"},{"id":"administrative-overhead/it-support-services","g":"administrative-overhead","name":"IT Support Services"},{"id":"administrative-overhead/ifsc-renewal-charges","g":"administrative-overhead","name":"IFSC Renewal Charges"},{"id":"administrative-overhead/isin-procession-annual-maintenance-charges","g":"administrative-overhead","name":"ISIN Procession & Annual maintenance charges"},{"id":"administrative-overhead/legal-sevices","g":"administrative-overhead","name":"Legal Sevices"},{"id":"administrative-overhead/license-registration-fees","g":"administrative-overhead","name":"License & Registration Fees"},{"id":"administrative-overhead/maintenance-charges-savvy","g":"administrative-overhead","name":"Maintenance Charges-Savvy"},{"id":"administrative-overhead/membership-subscription-expenses","g":"administrative-overhead","name":"Membership & Subscription Expenses"},{"id":"administrative-overhead/office-expenses","g":"administrative-overhead","name":"Office Expenses"},{"id":"administrative-overhead/office-maintenance","g":"administrative-overhead","name":"Office Maintenance"},{"id":"administrative-overhead/printing-stationery","g":"administrative-overhead","name":"Printing & Stationery"},{"id":"administrative-overhead/professional-fees","g":"administrative-overhead","name":"Professional Fees"},{"id":"administrative-overhead/professional-tax-employer","g":"administrative-overhead","name":"Professional Tax -Employer"},{"id":"administrative-overhead/rent-coffee-machine","g":"administrative-overhead","name":"Rent-Coffee Machine"},{"id":"administrative-overhead/rate-taxes-including-ineligible-itc","g":"administrative-overhead","name":"Rate & Taxes(Including Ineligible ITC)"},{"id":"administrative-overhead/rent-savvy","g":"administrative-overhead","name":"Rent -Savvy"},{"id":"administrative-overhead/repairs-maintenance","g":"administrative-overhead","name":"Repairs & Maintenance"},{"id":"administrative-overhead/retainership-fees","g":"administrative-overhead","name":"Retainership Fees"},{"id":"administrative-overhead/sez-service-charges","g":"administrative-overhead","name":"SEZ Service Charges"},{"id":"administrative-overhead/service-charges","g":"administrative-overhead","name":"Service Charges"},{"id":"administrative-overhead/software-renewal-charges","g":"administrative-overhead","name":"Software Renewal Charges"},{"id":"administrative-overhead/software-subscription-fees","g":"administrative-overhead","name":"Software Subscription Fees"},{"id":"administrative-overhead/software-service-charges","g":"administrative-overhead","name":"Software Service Charges"},{"id":"administrative-overhead/transportation-charges","g":"administrative-overhead","name":"Transportation Charges"},{"id":"administrative-overhead/write-off","g":"administrative-overhead","name":"Write-Off"},{"id":"administrative-overhead/water-charges","g":"administrative-overhead","name":"Water Charges"},{"id":"communication-overhead/internet","g":"communication-overhead","name":"Internet"},{"id":"communication-overhead/telephone-charges","g":"communication-overhead","name":"Telephone Charges"},{"id":"employees-overhead/employees-other-deductions","g":"employees-overhead","name":"Employees- Other Deductions"},{"id":"employees-overhead/airfare-charges","g":"employees-overhead","name":"Airfare Charges"},{"id":"employees-overhead/bonus","g":"employees-overhead","name":"Bonus"},{"id":"employees-overhead/employer-contribution-to-pf","g":"employees-overhead","name":"Employer Contribution to PF"},{"id":"employees-overhead/gratuity","g":"employees-overhead","name":"Gratuity"},{"id":"employees-overhead/hotel-accomodation-expenses","g":"employees-overhead","name":"Hotel Accomodation Expenses"},{"id":"employees-overhead/insurance-premium-employees","g":"employees-overhead","name":"Insurance Premium-Employees"},{"id":"employees-overhead/labour-welfare-fund-expense-a-c","g":"employees-overhead","name":"Labour Welfare Fund Expense A/c"},{"id":"employees-overhead/leave-enchashment-vacation-accrual","g":"employees-overhead","name":"Leave Enchashment - Vacation Accrual"},{"id":"employees-overhead/notice-pay-recovery","g":"employees-overhead","name":"Notice Pay Recovery"},{"id":"employees-overhead/perdiem-expenses","g":"employees-overhead","name":"Perdiem Expenses"},{"id":"employees-overhead/salaries-wages","g":"employees-overhead","name":"Salaries & Wages"},{"id":"employees-overhead/staff-welfare","g":"employees-overhead","name":"Staff Welfare"},{"id":"employees-overhead/training-fees","g":"employees-overhead","name":"Training Fees"},{"id":"employees-overhead/travelling-expenses-staff","g":"employees-overhead","name":"Travelling Expenses - Staff"},{"id":"employees-overhead/voluntary-provident-fund","g":"employees-overhead","name":"Voluntary Provident Fund"},{"id":"employees-overhead/notice-pay","g":"employees-overhead","name":"Notice Pay"},{"id":"financial-overhead/bank-charges","g":"financial-overhead","name":"Bank charges"},{"id":"other-expenses/other-expenses","g":"other-expenses","name":"Other Expenses"},{"id":"forex-currency/exchange-gain-or-loss-vendors","g":"forex-currency","name":"Exchange Gain or Loss (Vendors)"},{"id":"forex-currency/foreign-exchange-loss-gain","g":"forex-currency","name":"Foreign Exchange Loss/(Gain)"},{"id":"forex-currency/currency-fluctuation-loss-gain","g":"forex-currency","name":"Currency Fluctuation Loss/(Gain)"},{"id":"depreciation/depreciation","g":"depreciation","name":"Depreciation"}],"txns":[{"id":"s1","date":"2026-04-30","l":"revenue/revenue-from-operations","amt":10139845.41,"usd":109645.67,"note":"Imported from November 2026 workbook"},{"id":"s2","date":"2026-05-31","l":"revenue/revenue-from-operations","amt":5767275.01,"usd":62363.55,"note":"Imported from November 2026 workbook"},{"id":"s3","date":"2026-06-30","l":"revenue/revenue-from-operations","amt":6049588.96,"usd":63949,"note":"Imported from November 2026 workbook"},{"id":"s4","date":"2026-07-31","l":"revenue/revenue-from-operations","amt":6620983.92,"usd":69389,"note":"Imported from November 2026 workbook"},{"id":"s5","date":"2026-08-31","l":"revenue/revenue-from-operations","amt":8390970.77,"usd":88106,"note":"Imported from November 2026 workbook"},{"id":"s6","date":"2026-09-30","l":"revenue/revenue-from-operations","amt":8432134.05,"usd":87909,"note":"Imported from November 2026 workbook"},{"id":"s7","date":"2026-10-31","l":"revenue/revenue-from-operations","amt":7809995.24,"usd":84452.19,"note":"Imported from November 2026 workbook"},{"id":"s8","date":"2026-11-30","l":"revenue/revenue-from-operations","amt":7893724.19,"usd":85357.58,"note":"Imported from November 2026 workbook"},{"id":"s9","date":"2026-07-31","l":"other-income/other-income","amt":77752,"usd":831.13,"note":"Imported from November 2026 workbook"},{"id":"s10","date":"2026-08-31","l":"other-income/other-income","amt":-77752,"usd":-831.13,"note":"Imported from November 2026 workbook"},{"id":"s11","date":"2026-11-30","l":"administrative-overhead/advertising-and-marketing","amt":250000,"usd":2672.37,"note":"Imported from November 2026 workbook"},{"id":"s12","date":"2026-04-30","l":"administrative-overhead/business-meals","amt":3590,"usd":38.38,"note":"Imported from November 2026 workbook"},{"id":"s13","date":"2026-05-31","l":"administrative-overhead/business-meals","amt":365,"usd":3.9,"note":"Imported from November 2026 workbook"},{"id":"s14","date":"2026-07-31","l":"administrative-overhead/business-meals","amt":39253,"usd":419.59,"note":"Imported from November 2026 workbook"},{"id":"s15","date":"2026-08-31","l":"administrative-overhead/business-meals","amt":9042,"usd":96.65,"note":"Imported from November 2026 workbook"},{"id":"s16","date":"2026-10-31","l":"administrative-overhead/business-meals","amt":4846,"usd":51.8,"note":"Imported from November 2026 workbook"},{"id":"s17","date":"2026-04-30","l":"administrative-overhead/construction-services","amt":84704,"usd":905.44,"note":"Imported from November 2026 workbook"},{"id":"s18","date":"2026-04-30","l":"administrative-overhead/courier-charges","amt":700,"usd":7.48,"note":"Imported from November 2026 workbook"},{"id":"s19","date":"2026-11-30","l":"administrative-overhead/courier-charges","amt":850,"usd":9.09,"note":"Imported from November 2026 workbook"},{"id":"s20","date":"2026-04-30","l":"administrative-overhead/electricity-charges","amt":22178,"usd":237.07,"note":"Imported from November 2026 workbook"},{"id":"s21","date":"2026-05-31","l":"administrative-overhead/electricity-charges","amt":21122,"usd":225.78,"note":"Imported from November 2026 workbook"},{"id":"s22","date":"2026-06-30","l":"administrative-overhead/electricity-charges","amt":22144,"usd":236.71,"note":"Imported from November 2026 workbook"},{"id":"s23","date":"2026-07-31","l":"administrative-overhead/electricity-charges","amt":20010,"usd":213.9,"note":"Imported from November 2026 workbook"},{"id":"s24","date":"2026-08-31","l":"administrative-overhead/electricity-charges","amt":22823,"usd":243.97,"note":"Imported from November 2026 workbook"},{"id":"s25","date":"2026-09-30","l":"administrative-overhead/electricity-charges","amt":22351,"usd":238.92,"note":"Imported from November 2026 workbook"},{"id":"s26","date":"2026-10-31","l":"administrative-overhead/electricity-charges","amt":28797,"usd":307.82,"note":"Imported from November 2026 workbook"},{"id":"s27","date":"2026-11-30","l":"administrative-overhead/electricity-charges","amt":26458,"usd":282.82,"note":"Imported from November 2026 workbook"},{"id":"s28","date":"2026-04-30","l":"administrative-overhead/event-expenses","amt":45000,"usd":481.03,"note":"Imported from November 2026 workbook"},{"id":"s29","date":"2026-04-30","l":"administrative-overhead/facility-management-expense","amt":128009,"usd":1368.35,"note":"Imported from November 2026 workbook"},{"id":"s30","date":"2026-05-31","l":"administrative-overhead/facility-management-expense","amt":134391,"usd":1436.57,"note":"Imported from November 2026 workbook"},{"id":"s31","date":"2026-06-30","l":"administrative-overhead/facility-management-expense","amt":129356,"usd":1382.75,"note":"Imported from November 2026 workbook"},{"id":"s32","date":"2026-07-31","l":"administrative-overhead/facility-management-expense","amt":-1130,"usd":-12.08,"note":"Imported from November 2026 workbook"},{"id":"s33","date":"2026-08-31","l":"administrative-overhead/facility-management-expense","amt":126264,"usd":1349.7,"note":"Imported from November 2026 workbook"},{"id":"s34","date":"2026-09-30","l":"administrative-overhead/facility-management-expense","amt":134541,"usd":1438.17,"note":"Imported from November 2026 workbook"},{"id":"s35","date":"2026-10-31","l":"administrative-overhead/facility-management-expense","amt":127810,"usd":1366.22,"note":"Imported from November 2026 workbook"},{"id":"s36","date":"2026-11-30","l":"administrative-overhead/facility-management-expense","amt":142814,"usd":1526.61,"note":"Imported from November 2026 workbook"},{"id":"s37","date":"2026-04-30","l":"administrative-overhead/housekeeping-charges","amt":9866,"usd":105.46,"note":"Imported from November 2026 workbook"},{"id":"s38","date":"2026-06-30","l":"administrative-overhead/housekeeping-charges","amt":12749,"usd":136.28,"note":"Imported from November 2026 workbook"},{"id":"s39","date":"2026-08-31","l":"administrative-overhead/housekeeping-charges","amt":15621,"usd":166.98,"note":"Imported from November 2026 workbook"},{"id":"s40","date":"2026-10-31","l":"administrative-overhead/housekeeping-charges","amt":15344,"usd":164.02,"note":"Imported from November 2026 workbook"},{"id":"s41","date":"2026-04-30","l":"administrative-overhead/it-support-services","amt":8065200,"usd":86212.72,"note":"Imported from November 2026 workbook"},{"id":"s42","date":"2026-05-31","l":"administrative-overhead/it-support-services","amt":170000,"usd":1817.21,"note":"Imported from November 2026 workbook"},{"id":"s43","date":"2026-06-30","l":"administrative-overhead/it-support-services","amt":85000,"usd":908.61,"note":"Imported from November 2026 workbook"},{"id":"s44","date":"2026-07-31","l":"administrative-overhead/it-support-services","amt":417360,"usd":4461.36,"note":"Imported from November 2026 workbook"},{"id":"s45","date":"2026-08-31","l":"administrative-overhead/it-support-services","amt":170000,"usd":1817.21,"note":"Imported from November 2026 workbook"},{"id":"s46","date":"2026-09-30","l":"administrative-overhead/it-support-services","amt":85000,"usd":908.61,"note":"Imported from November 2026 workbook"},{"id":"s47","date":"2026-10-31","l":"administrative-overhead/it-support-services","amt":85000,"usd":908.61,"note":"Imported from November 2026 workbook"},{"id":"s48","date":"2026-11-30","l":"administrative-overhead/it-support-services","amt":85000,"usd":908.61,"note":"Imported from November 2026 workbook"},{"id":"s49","date":"2026-04-30","l":"administrative-overhead/ifsc-renewal-charges","amt":235200.5,"usd":2514.17,"note":"Imported from November 2026 workbook"},{"id":"s50","date":"2026-11-30","l":"administrative-overhead/isin-procession-annual-maintenance-charges","amt":111244.53,"usd":1189.15,"note":"Imported from November 2026 workbook"},{"id":"s51","date":"2026-06-30","l":"administrative-overhead/license-registration-fees","amt":11700,"usd":125.07,"note":"Imported from November 2026 workbook"},{"id":"s52","date":"2026-08-31","l":"administrative-overhead/license-registration-fees","amt":3000,"usd":32.07,"note":"Imported from November 2026 workbook"},{"id":"s53","date":"2026-04-30","l":"administrative-overhead/maintenance-charges-savvy","amt":66761,"usd":713.64,"note":"Imported from November 2026 workbook"},{"id":"s54","date":"2026-05-31","l":"administrative-overhead/maintenance-charges-savvy","amt":66761,"usd":713.64,"note":"Imported from November 2026 workbook"},{"id":"s55","date":"2026-06-30","l":"administrative-overhead/maintenance-charges-savvy","amt":66761,"usd":713.64,"note":"Imported from November 2026 workbook"},{"id":"s56","date":"2026-07-31","l":"administrative-overhead/maintenance-charges-savvy","amt":66761,"usd":713.64,"note":"Imported from November 2026 workbook"},{"id":"s57","date":"2026-08-31","l":"administrative-overhead/maintenance-charges-savvy","amt":66761,"usd":713.64,"note":"Imported from November 2026 workbook"},{"id":"s58","date":"2026-09-30","l":"administrative-overhead/maintenance-charges-savvy","amt":66761,"usd":713.64,"note":"Imported from November 2026 workbook"},{"id":"s59","date":"2026-10-31","l":"administrative-overhead/maintenance-charges-savvy","amt":66761,"usd":713.64,"note":"Imported from November 2026 workbook"},{"id":"s60","date":"2026-11-30","l":"administrative-overhead/maintenance-charges-savvy","amt":66761,"usd":713.64,"note":"Imported from November 2026 workbook"},{"id":"s61","date":"2026-10-31","l":"administrative-overhead/membership-subscription-expenses","amt":150000,"usd":1603.42,"note":"Imported from November 2026 workbook"},{"id":"s62","date":"2026-05-31","l":"administrative-overhead/office-expenses","amt":7932,"usd":84.79,"note":"Imported from November 2026 workbook"},{"id":"s63","date":"2026-06-30","l":"administrative-overhead/office-expenses","amt":1020,"usd":10.9,"note":"Imported from November 2026 workbook"},{"id":"s64","date":"2026-07-31","l":"administrative-overhead/office-expenses","amt":16309,"usd":174.33,"note":"Imported from November 2026 workbook"},{"id":"s65","date":"2026-08-31","l":"administrative-overhead/office-expenses","amt":4693,"usd":50.17,"note":"Imported from November 2026 workbook"},{"id":"s66","date":"2026-09-30","l":"administrative-overhead/office-expenses","amt":8168,"usd":87.31,"note":"Imported from November 2026 workbook"},{"id":"s67","date":"2026-10-31","l":"administrative-overhead/office-expenses","amt":1020,"usd":10.9,"note":"Imported from November 2026 workbook"},{"id":"s68","date":"2026-11-30","l":"administrative-overhead/office-expenses","amt":4210,"usd":45.0,"note":"Imported from November 2026 workbook"},{"id":"s69","date":"2026-04-30","l":"administrative-overhead/printing-stationery","amt":6080,"usd":64.99,"note":"Imported from November 2026 workbook"},{"id":"s70","date":"2026-06-30","l":"administrative-overhead/printing-stationery","amt":3145,"usd":33.62,"note":"Imported from November 2026 workbook"},{"id":"s71","date":"2026-07-31","l":"administrative-overhead/printing-stationery","amt":40100,"usd":428.65,"note":"Imported from November 2026 workbook"},{"id":"s72","date":"2026-09-30","l":"administrative-overhead/printing-stationery","amt":1880,"usd":20.1,"note":"Imported from November 2026 workbook"},{"id":"s73","date":"2026-04-30","l":"administrative-overhead/professional-fees","amt":103061.17,"usd":1101.67,"note":"Imported from November 2026 workbook"},{"id":"s74","date":"2026-05-31","l":"administrative-overhead/professional-fees","amt":64230.32,"usd":686.59,"note":"Imported from November 2026 workbook"},{"id":"s75","date":"2026-06-30","l":"administrative-overhead/professional-fees","amt":160233,"usd":1712.81,"note":"Imported from November 2026 workbook"},{"id":"s76","date":"2026-07-31","l":"administrative-overhead/professional-fees","amt":63318,"usd":676.84,"note":"Imported from November 2026 workbook"},{"id":"s77","date":"2026-08-31","l":"administrative-overhead/professional-fees","amt":63450.3,"usd":678.25,"note":"Imported from November 2026 workbook"},{"id":"s78","date":"2026-09-30","l":"administrative-overhead/professional-fees","amt":75176,"usd":803.59,"note":"Imported from November 2026 workbook"},{"id":"s79","date":"2026-10-31","l":"administrative-overhead/professional-fees","amt":62541,"usd":668.53,"note":"Imported from November 2026 workbook"},{"id":"s80","date":"2026-11-30","l":"administrative-overhead/professional-fees","amt":212758.62,"usd":2274.28,"note":"Imported from November 2026 workbook"},{"id":"s81","date":"2026-04-30","l":"administrative-overhead/professional-tax-employer","amt":2500,"usd":26.72,"note":"Imported from November 2026 workbook"},{"id":"s82","date":"2026-05-31","l":"administrative-overhead/rent-coffee-machine","amt":2500,"usd":26.72,"note":"Imported from November 2026 workbook"},{"id":"s83","date":"2026-06-30","l":"administrative-overhead/rent-coffee-machine","amt":2500,"usd":26.72,"note":"Imported from November 2026 workbook"},{"id":"s84","date":"2026-07-31","l":"administrative-overhead/rent-coffee-machine","amt":2500,"usd":26.72,"note":"Imported from November 2026 workbook"},{"id":"s85","date":"2026-08-31","l":"administrative-overhead/rent-coffee-machine","amt":2500,"usd":26.72,"note":"Imported from November 2026 workbook"},{"id":"s86","date":"2026-09-30","l":"administrative-overhead/rent-coffee-machine","amt":2500,"usd":26.72,"note":"Imported from November 2026 workbook"},{"id":"s87","date":"2026-10-31","l":"administrative-overhead/rent-coffee-machine","amt":2500,"usd":26.72,"note":"Imported from November 2026 workbook"},{"id":"s88","date":"2026-11-30","l":"administrative-overhead/rent-coffee-machine","amt":2500,"usd":26.72,"note":"Imported from November 2026 workbook"},{"id":"s89","date":"2026-04-30","l":"administrative-overhead/rate-taxes-including-ineligible-itc","amt":12613.45,"usd":134.83,"note":"Imported from November 2026 workbook"},{"id":"s90","date":"2026-05-31","l":"administrative-overhead/rate-taxes-including-ineligible-itc","amt":11678.18,"usd":124.83,"note":"Imported from November 2026 workbook"},{"id":"s91","date":"2026-06-30","l":"administrative-overhead/rate-taxes-including-ineligible-itc","amt":11256,"usd":120.32,"note":"Imported from November 2026 workbook"},{"id":"s92","date":"2026-07-31","l":"administrative-overhead/rate-taxes-including-ineligible-itc","amt":11766.16,"usd":125.77,"note":"Imported from November 2026 workbook"},{"id":"s93","date":"2026-08-31","l":"administrative-overhead/rate-taxes-including-ineligible-itc","amt":17833.12,"usd":190.63,"note":"Imported from November 2026 workbook"},{"id":"s94","date":"2026-09-30","l":"administrative-overhead/rate-taxes-including-ineligible-itc","amt":21107.37,"usd":225.63,"note":"Imported from November 2026 workbook"},{"id":"s95","date":"2026-10-31","l":"administrative-overhead/rate-taxes-including-ineligible-itc","amt":14767.78,"usd":157.86,"note":"Imported from November 2026 workbook"},{"id":"s96","date":"2026-11-30","l":"administrative-overhead/rate-taxes-including-ineligible-itc","amt":27470.26,"usd":293.64,"note":"Imported from November 2026 workbook"},{"id":"s97","date":"2026-04-30","l":"administrative-overhead/rent-savvy","amt":1029240,"usd":11002.03,"note":"Imported from November 2026 workbook"},{"id":"s98","date":"2026-05-31","l":"administrative-overhead/rent-savvy","amt":1029240,"usd":11002.03,"note":"Imported from November 2026 workbook"},{"id":"s99","date":"2026-06-30","l":"administrative-overhead/rent-savvy","amt":1029240,"usd":11002.03,"note":"Imported from November 2026 workbook"},{"id":"s100","date":"2026-07-31","l":"administrative-overhead/rent-savvy","amt":1029240,"usd":11002.03,"note":"Imported from November 2026 workbook"},{"id":"s101","date":"2026-08-31","l":"administrative-overhead/rent-savvy","amt":1029240,"usd":11002.03,"note":"Imported from November 2026 workbook"},{"id":"s102","date":"2026-09-30","l":"administrative-overhead/rent-savvy","amt":1029240,"usd":11002.03,"note":"Imported from November 2026 workbook"},{"id":"s103","date":"2026-10-31","l":"administrative-overhead/rent-savvy","amt":1029240,"usd":11002.03,"note":"Imported from November 2026 workbook"},{"id":"s104","date":"2026-11-30","l":"administrative-overhead/rent-savvy","amt":1029240,"usd":11002.03,"note":"Imported from November 2026 workbook"},{"id":"s105","date":"2026-04-30","l":"administrative-overhead/repairs-maintenance","amt":12400,"usd":132.55,"note":"Imported from November 2026 workbook"},{"id":"s106","date":"2026-07-31","l":"administrative-overhead/repairs-maintenance","amt":6500,"usd":69.48,"note":"Imported from November 2026 workbook"},{"id":"s107","date":"2026-08-31","l":"administrative-overhead/repairs-maintenance","amt":3800,"usd":40.62,"note":"Imported from November 2026 workbook"},{"id":"s108","date":"2026-10-31","l":"administrative-overhead/repairs-maintenance","amt":-6950,"usd":-74.29,"note":"Imported from November 2026 workbook"},{"id":"s109","date":"2026-11-30","l":"administrative-overhead/repairs-maintenance","amt":9028,"usd":96.5,"note":"Imported from November 2026 workbook"},{"id":"s110","date":"2026-04-30","l":"administrative-overhead/retainership-fees","amt":40000,"usd":427.58,"note":"Imported from November 2026 workbook"},{"id":"s111","date":"2026-05-31","l":"administrative-overhead/retainership-fees","amt":40000,"usd":427.58,"note":"Imported from November 2026 workbook"},{"id":"s112","date":"2026-06-30","l":"administrative-overhead/retainership-fees","amt":40000,"usd":427.58,"note":"Imported from November 2026 workbook"},{"id":"s113","date":"2026-07-31","l":"administrative-overhead/retainership-fees","amt":40000,"usd":427.58,"note":"Imported from November 2026 workbook"},{"id":"s114","date":"2026-08-31","l":"administrative-overhead/retainership-fees","amt":40000,"usd":427.58,"note":"Imported from November 2026 workbook"},{"id":"s115","date":"2026-09-30","l":"administrative-overhead/retainership-fees","amt":40000,"usd":427.58,"note":"Imported from November 2026 workbook"},{"id":"s116","date":"2026-10-31","l":"administrative-overhead/retainership-fees","amt":40000,"usd":427.58,"note":"Imported from November 2026 workbook"},{"id":"s117","date":"2026-11-30","l":"administrative-overhead/retainership-fees","amt":40000,"usd":427.58,"note":"Imported from November 2026 workbook"},{"id":"s118","date":"2026-04-30","l":"administrative-overhead/sez-service-charges","amt":1000,"usd":10.69,"note":"Imported from November 2026 workbook"},{"id":"s119","date":"2026-04-30","l":"administrative-overhead/service-charges","amt":2225,"usd":23.78,"note":"Imported from November 2026 workbook"},{"id":"s120","date":"2026-05-31","l":"administrative-overhead/service-charges","amt":1000,"usd":10.69,"note":"Imported from November 2026 workbook"},{"id":"s121","date":"2026-08-31","l":"administrative-overhead/service-charges","amt":4750,"usd":50.77,"note":"Imported from November 2026 workbook"},{"id":"s122","date":"2026-09-30","l":"administrative-overhead/service-charges","amt":1100,"usd":11.76,"note":"Imported from November 2026 workbook"},{"id":"s123","date":"2026-10-31","l":"administrative-overhead/service-charges","amt":2100,"usd":22.45,"note":"Imported from November 2026 workbook"},{"id":"s124","date":"2026-11-30","l":"administrative-overhead/service-charges","amt":2100,"usd":22.45,"note":"Imported from November 2026 workbook"},{"id":"s125","date":"2026-04-30","l":"administrative-overhead/software-renewal-charges","amt":2781.36,"usd":29.73,"note":"Imported from November 2026 workbook"},{"id":"s126","date":"2026-05-31","l":"administrative-overhead/software-renewal-charges","amt":2874.07,"usd":30.72,"note":"Imported from November 2026 workbook"},{"id":"s127","date":"2026-06-30","l":"administrative-overhead/software-renewal-charges","amt":2781.36,"usd":29.73,"note":"Imported from November 2026 workbook"},{"id":"s128","date":"2026-07-31","l":"administrative-overhead/software-renewal-charges","amt":2874,"usd":30.72,"note":"Imported from November 2026 workbook"},{"id":"s129","date":"2026-08-31","l":"administrative-overhead/software-renewal-charges","amt":2874,"usd":30.72,"note":"Imported from November 2026 workbook"},{"id":"s130","date":"2026-09-30","l":"administrative-overhead/software-renewal-charges","amt":2781,"usd":29.73,"note":"Imported from November 2026 workbook"},{"id":"s131","date":"2026-10-31","l":"administrative-overhead/software-renewal-charges","amt":2874,"usd":30.72,"note":"Imported from November 2026 workbook"},{"id":"s132","date":"2026-11-30","l":"administrative-overhead/software-renewal-charges","amt":2781,"usd":29.73,"note":"Imported from November 2026 workbook"},{"id":"s133","date":"2026-04-30","l":"administrative-overhead/software-subscription-fees","amt":5423.68,"usd":57.98,"note":"Imported from November 2026 workbook"},{"id":"s134","date":"2026-05-31","l":"administrative-overhead/software-subscription-fees","amt":5604.46,"usd":59.91,"note":"Imported from November 2026 workbook"},{"id":"s135","date":"2026-06-30","l":"administrative-overhead/software-subscription-fees","amt":5423.68,"usd":57.98,"note":"Imported from November 2026 workbook"},{"id":"s136","date":"2026-07-31","l":"administrative-overhead/software-subscription-fees","amt":5605,"usd":59.91,"note":"Imported from November 2026 workbook"},{"id":"s137","date":"2026-08-31","l":"administrative-overhead/software-subscription-fees","amt":5604.4,"usd":59.91,"note":"Imported from November 2026 workbook"},{"id":"s138","date":"2026-09-30","l":"administrative-overhead/software-subscription-fees","amt":5423,"usd":57.97,"note":"Imported from November 2026 workbook"},{"id":"s139","date":"2026-10-31","l":"administrative-overhead/software-subscription-fees","amt":5605,"usd":59.91,"note":"Imported from November 2026 workbook"},{"id":"s140","date":"2026-11-30","l":"administrative-overhead/software-subscription-fees","amt":3073.05,"usd":32.85,"note":"Imported from November 2026 workbook"},{"id":"s141","date":"2026-04-30","l":"administrative-overhead/write-off","amt":600,"usd":6.41,"note":"Imported from November 2026 workbook"},{"id":"s142","date":"2026-04-30","l":"administrative-overhead/water-charges","amt":27565,"usd":294.66,"note":"Imported from November 2026 workbook"},{"id":"s143","date":"2026-05-31","l":"administrative-overhead/water-charges","amt":31499,"usd":336.71,"note":"Imported from November 2026 workbook"},{"id":"s144","date":"2026-06-30","l":"administrative-overhead/water-charges","amt":43776,"usd":467.94,"note":"Imported from November 2026 workbook"},{"id":"s145","date":"2026-07-31","l":"administrative-overhead/water-charges","amt":42176,"usd":450.84,"note":"Imported from November 2026 workbook"},{"id":"s146","date":"2026-08-31","l":"administrative-overhead/water-charges","amt":47267,"usd":505.26,"note":"Imported from November 2026 workbook"},{"id":"s147","date":"2026-09-30","l":"administrative-overhead/water-charges","amt":27604,"usd":295.07,"note":"Imported from November 2026 workbook"},{"id":"s148","date":"2026-10-31","l":"administrative-overhead/water-charges","amt":41890,"usd":447.78,"note":"Imported from November 2026 workbook"},{"id":"s149","date":"2026-11-30","l":"administrative-overhead/water-charges","amt":36303,"usd":388.06,"note":"Imported from November 2026 workbook"},{"id":"s150","date":"2026-04-30","l":"communication-overhead/internet","amt":85417.95,"usd":913.07,"note":"Imported from November 2026 workbook"},{"id":"s151","date":"2026-05-31","l":"communication-overhead/internet","amt":87293.96,"usd":933.13,"note":"Imported from November 2026 workbook"},{"id":"s152","date":"2026-06-30","l":"communication-overhead/internet","amt":84478.02,"usd":903.03,"note":"Imported from November 2026 workbook"},{"id":"s153","date":"2026-07-31","l":"communication-overhead/internet","amt":86816.23,"usd":928.02,"note":"Imported from November 2026 workbook"},{"id":"s154","date":"2026-08-31","l":"communication-overhead/internet","amt":84902.07,"usd":907.56,"note":"Imported from November 2026 workbook"},{"id":"s155","date":"2026-09-30","l":"communication-overhead/internet","amt":83560,"usd":893.21,"note":"Imported from November 2026 workbook"},{"id":"s156","date":"2026-10-31","l":"communication-overhead/internet","amt":86346,"usd":922.99,"note":"Imported from November 2026 workbook"},{"id":"s157","date":"2026-11-30","l":"communication-overhead/internet","amt":83560,"usd":893.21,"note":"Imported from November 2026 workbook"},{"id":"s158","date":"2026-10-31","l":"communication-overhead/telephone-charges","amt":5996,"usd":64.09,"note":"Imported from November 2026 workbook"},{"id":"s159","date":"2026-04-30","l":"employees-overhead/airfare-charges","amt":43976,"usd":470.08,"note":"Imported from November 2026 workbook"},{"id":"s160","date":"2026-05-31","l":"employees-overhead/airfare-charges","amt":3833,"usd":40.97,"note":"Imported from November 2026 workbook"},{"id":"s161","date":"2026-08-31","l":"employees-overhead/airfare-charges","amt":507149,"usd":5421.15,"note":"Imported from November 2026 workbook"},{"id":"s162","date":"2026-10-31","l":"employees-overhead/airfare-charges","amt":111119,"usd":1187.8,"note":"Imported from November 2026 workbook"},{"id":"s163","date":"2026-11-30","l":"employees-overhead/airfare-charges","amt":335977,"usd":3591.42,"note":"Imported from November 2026 workbook"},{"id":"s164","date":"2026-04-30","l":"employees-overhead/bonus","amt":378101,"usd":4041.7,"note":"Imported from November 2026 workbook"},{"id":"s165","date":"2026-05-31","l":"employees-overhead/bonus","amt":179046,"usd":1913.91,"note":"Imported from November 2026 workbook"},{"id":"s166","date":"2026-06-30","l":"employees-overhead/bonus","amt":194050,"usd":2074.29,"note":"Imported from November 2026 workbook"},{"id":"s167","date":"2026-07-31","l":"employees-overhead/bonus","amt":208738.33,"usd":2231.3,"note":"Imported from November 2026 workbook"},{"id":"s168","date":"2026-08-31","l":"employees-overhead/bonus","amt":214955,"usd":2297.76,"note":"Imported from November 2026 workbook"},{"id":"s169","date":"2026-09-30","l":"employees-overhead/bonus","amt":212788,"usd":2274.59,"note":"Imported from November 2026 workbook"},{"id":"s170","date":"2026-10-31","l":"employees-overhead/bonus","amt":207242,"usd":2215.31,"note":"Imported from November 2026 workbook"},{"id":"s171","date":"2026-11-30","l":"employees-overhead/bonus","amt":207242,"usd":2215.31,"note":"Imported from November 2026 workbook"},{"id":"s172","date":"2026-04-30","l":"employees-overhead/employer-contribution-to-pf","amt":229860,"usd":2457.08,"note":"Imported from November 2026 workbook"},{"id":"s173","date":"2026-05-31","l":"employees-overhead/employer-contribution-to-pf","amt":222699,"usd":2380.53,"note":"Imported from November 2026 workbook"},{"id":"s174","date":"2026-06-30","l":"employees-overhead/employer-contribution-to-pf","amt":222360,"usd":2376.91,"note":"Imported from November 2026 workbook"},{"id":"s175","date":"2026-07-31","l":"employees-overhead/employer-contribution-to-pf","amt":239254,"usd":2557.5,"note":"Imported from November 2026 workbook"},{"id":"s176","date":"2026-08-31","l":"employees-overhead/employer-contribution-to-pf","amt":260048,"usd":2779.78,"note":"Imported from November 2026 workbook"},{"id":"s177","date":"2026-09-30","l":"employees-overhead/employer-contribution-to-pf","amt":268033,"usd":2865.13,"note":"Imported from November 2026 workbook"},{"id":"s178","date":"2026-10-31","l":"employees-overhead/employer-contribution-to-pf","amt":254934,"usd":2725.11,"note":"Imported from November 2026 workbook"},{"id":"s179","date":"2026-11-30","l":"employees-overhead/employer-contribution-to-pf","amt":248690,"usd":2658.36,"note":"Imported from November 2026 workbook"},{"id":"s180","date":"2026-04-30","l":"employees-overhead/gratuity","amt":-285727,"usd":-3054.27,"note":"Imported from November 2026 workbook"},{"id":"s181","date":"2026-05-31","l":"employees-overhead/gratuity","amt":75444,"usd":806.46,"note":"Imported from November 2026 workbook"},{"id":"s182","date":"2026-06-30","l":"employees-overhead/gratuity","amt":86503,"usd":924.67,"note":"Imported from November 2026 workbook"},{"id":"s183","date":"2026-07-31","l":"employees-overhead/gratuity","amt":75356,"usd":805.52,"note":"Imported from November 2026 workbook"},{"id":"s184","date":"2026-08-31","l":"employees-overhead/gratuity","amt":100249,"usd":1071.61,"note":"Imported from November 2026 workbook"},{"id":"s185","date":"2026-09-30","l":"employees-overhead/gratuity","amt":263244,"usd":2813.94,"note":"Imported from November 2026 workbook"},{"id":"s186","date":"2026-10-31","l":"employees-overhead/gratuity","amt":37317,"usd":398.9,"note":"Imported from November 2026 workbook"},{"id":"s187","date":"2026-11-30","l":"employees-overhead/gratuity","amt":99051,"usd":1058.8,"note":"Imported from November 2026 workbook"},{"id":"s188","date":"2026-04-30","l":"employees-overhead/hotel-accomodation-expenses","amt":73200,"usd":782.47,"note":"Imported from November 2026 workbook"},{"id":"s189","date":"2026-07-31","l":"employees-overhead/hotel-accomodation-expenses","amt":28000,"usd":299.31,"note":"Imported from November 2026 workbook"},{"id":"s190","date":"2026-08-31","l":"employees-overhead/hotel-accomodation-expenses","amt":133200,"usd":1423.84,"note":"Imported from November 2026 workbook"},{"id":"s191","date":"2026-09-30","l":"employees-overhead/hotel-accomodation-expenses","amt":460800,"usd":4925.71,"note":"Imported from November 2026 workbook"},{"id":"s192","date":"2026-10-31","l":"employees-overhead/hotel-accomodation-expenses","amt":199292,"usd":2130.33,"note":"Imported from November 2026 workbook"},{"id":"s193","date":"2026-11-30","l":"employees-overhead/hotel-accomodation-expenses","amt":61600,"usd":658.47,"note":"Imported from November 2026 workbook"},{"id":"s194","date":"2026-04-30","l":"employees-overhead/insurance-premium-employees","amt":32733.57,"usd":349.9,"note":"Imported from November 2026 workbook"},{"id":"s195","date":"2026-05-31","l":"employees-overhead/insurance-premium-employees","amt":33824.69,"usd":361.57,"note":"Imported from November 2026 workbook"},{"id":"s196","date":"2026-06-30","l":"employees-overhead/insurance-premium-employees","amt":32733.57,"usd":349.9,"note":"Imported from November 2026 workbook"},{"id":"s197","date":"2026-07-31","l":"employees-overhead/insurance-premium-employees","amt":35111.37,"usd":375.32,"note":"Imported from November 2026 workbook"},{"id":"s198","date":"2026-08-31","l":"employees-overhead/insurance-premium-employees","amt":36732.3,"usd":392.65,"note":"Imported from November 2026 workbook"},{"id":"s199","date":"2026-09-30","l":"employees-overhead/insurance-premium-employees","amt":74940.32,"usd":801.07,"note":"Imported from November 2026 workbook"},{"id":"s200","date":"2026-10-31","l":"employees-overhead/insurance-premium-employees","amt":33828.72,"usd":361.61,"note":"Imported from November 2026 workbook"},{"id":"s201","date":"2026-11-30","l":"employees-overhead/insurance-premium-employees","amt":35227,"usd":376.56,"note":"Imported from November 2026 workbook"},{"id":"s202","date":"2026-06-30","l":"employees-overhead/labour-welfare-fund-expense-a-c","amt":372,"usd":3.98,"note":"Imported from November 2026 workbook"},{"id":"s203","date":"2026-07-31","l":"employees-overhead/labour-welfare-fund-expense-a-c","amt":378,"usd":4.04,"note":"Imported from November 2026 workbook"},{"id":"s204","date":"2026-04-30","l":"employees-overhead/leave-enchashment-vacation-accrual","amt":-1061376,"usd":-11345.55,"note":"Imported from November 2026 workbook"},{"id":"s205","date":"2026-05-31","l":"employees-overhead/leave-enchashment-vacation-accrual","amt":-9112,"usd":-97.4,"note":"Imported from November 2026 workbook"},{"id":"s206","date":"2026-06-30","l":"employees-overhead/leave-enchashment-vacation-accrual","amt":107839,"usd":1152.74,"note":"Imported from November 2026 workbook"},{"id":"s207","date":"2026-07-31","l":"employees-overhead/leave-enchashment-vacation-accrual","amt":75037,"usd":802.11,"note":"Imported from November 2026 workbook"},{"id":"s208","date":"2026-08-31","l":"employees-overhead/leave-enchashment-vacation-accrual","amt":22425,"usd":239.71,"note":"Imported from November 2026 workbook"},{"id":"s209","date":"2026-09-30","l":"employees-overhead/leave-enchashment-vacation-accrual","amt":-34566,"usd":-369.49,"note":"Imported from November 2026 workbook"},{"id":"s210","date":"2026-10-31","l":"employees-overhead/leave-enchashment-vacation-accrual","amt":28225,"usd":301.71,"note":"Imported from November 2026 workbook"},{"id":"s211","date":"2026-11-30","l":"employees-overhead/leave-enchashment-vacation-accrual","amt":503,"usd":5.38,"note":"Imported from November 2026 workbook"},{"id":"s212","date":"2026-04-30","l":"employees-overhead/perdiem-expenses","amt":86710,"usd":926.88,"note":"Imported from November 2026 workbook"},{"id":"s213","date":"2026-08-31","l":"employees-overhead/perdiem-expenses","amt":446400,"usd":4771.78,"note":"Imported from November 2026 workbook"},{"id":"s214","date":"2026-09-30","l":"employees-overhead/perdiem-expenses","amt":220875,"usd":2361.04,"note":"Imported from November 2026 workbook"},{"id":"s215","date":"2026-10-31","l":"employees-overhead/perdiem-expenses","amt":42750,"usd":456.97,"note":"Imported from November 2026 workbook"},{"id":"s216","date":"2026-04-30","l":"employees-overhead/salaries-wages","amt":3640848,"usd":38918.74,"note":"Imported from November 2026 workbook"},{"id":"s217","date":"2026-05-31","l":"employees-overhead/salaries-wages","amt":3553191,"usd":37981.73,"note":"Imported from November 2026 workbook"},{"id":"s218","date":"2026-06-30","l":"employees-overhead/salaries-wages","amt":3529018,"usd":37723.34,"note":"Imported from November 2026 workbook"},{"id":"s219","date":"2026-07-31","l":"employees-overhead/salaries-wages","amt":3803479,"usd":40657.18,"note":"Imported from November 2026 workbook"},{"id":"s220","date":"2026-08-31","l":"employees-overhead/salaries-wages","amt":3998949,"usd":42746.65,"note":"Imported from November 2026 workbook"},{"id":"s221","date":"2026-09-30","l":"employees-overhead/salaries-wages","amt":4354173,"usd":46543.81,"note":"Imported from November 2026 workbook"},{"id":"s222","date":"2026-10-31","l":"employees-overhead/salaries-wages","amt":4245391,"usd":45380.98,"note":"Imported from November 2026 workbook"},{"id":"s223","date":"2026-11-30","l":"employees-overhead/salaries-wages","amt":4074969,"usd":43559.26,"note":"Imported from November 2026 workbook"},{"id":"s224","date":"2026-04-30","l":"employees-overhead/staff-welfare","amt":62526,"usd":668.37,"note":"Imported from November 2026 workbook"},{"id":"s225","date":"2026-05-31","l":"employees-overhead/staff-welfare","amt":58395,"usd":624.21,"note":"Imported from November 2026 workbook"},{"id":"s226","date":"2026-06-30","l":"employees-overhead/staff-welfare","amt":60525,"usd":646.98,"note":"Imported from November 2026 workbook"},{"id":"s227","date":"2026-07-31","l":"employees-overhead/staff-welfare","amt":61300,"usd":655.26,"note":"Imported from November 2026 workbook"},{"id":"s228","date":"2026-08-31","l":"employees-overhead/staff-welfare","amt":139275,"usd":1488.78,"note":"Imported from November 2026 workbook"},{"id":"s229","date":"2026-09-30","l":"employees-overhead/staff-welfare","amt":81149,"usd":867.44,"note":"Imported from November 2026 workbook"},{"id":"s230","date":"2026-10-31","l":"employees-overhead/staff-welfare","amt":114731,"usd":1226.41,"note":"Imported from November 2026 workbook"},{"id":"s231","date":"2026-11-30","l":"employees-overhead/staff-welfare","amt":168842.17,"usd":1804.83,"note":"Imported from November 2026 workbook"},{"id":"s232","date":"2026-10-31","l":"employees-overhead/training-fees","amt":5638,"usd":60.27,"note":"Imported from November 2026 workbook"},{"id":"s233","date":"2026-04-30","l":"employees-overhead/travelling-expenses-staff","amt":88902,"usd":950.32,"note":"Imported from November 2026 workbook"},{"id":"s234","date":"2026-05-31","l":"employees-overhead/travelling-expenses-staff","amt":78380,"usd":837.84,"note":"Imported from November 2026 workbook"},{"id":"s235","date":"2026-06-30","l":"employees-overhead/travelling-expenses-staff","amt":72507,"usd":775.06,"note":"Imported from November 2026 workbook"},{"id":"s236","date":"2026-07-31","l":"employees-overhead/travelling-expenses-staff","amt":80982,"usd":865.65,"note":"Imported from November 2026 workbook"},{"id":"s237","date":"2026-08-31","l":"employees-overhead/travelling-expenses-staff","amt":130678,"usd":1396.88,"note":"Imported from November 2026 workbook"},{"id":"s238","date":"2026-09-30","l":"employees-overhead/travelling-expenses-staff","amt":132080,"usd":1411.87,"note":"Imported from November 2026 workbook"},{"id":"s239","date":"2026-10-31","l":"employees-overhead/travelling-expenses-staff","amt":182488,"usd":1950.7,"note":"Imported from November 2026 workbook"},{"id":"s240","date":"2026-11-30","l":"employees-overhead/travelling-expenses-staff","amt":119099,"usd":1273.11,"note":"Imported from November 2026 workbook"},{"id":"s241","date":"2026-04-30","l":"financial-overhead/bank-charges","amt":6324.86,"usd":67.61,"note":"Imported from November 2026 workbook"},{"id":"s242","date":"2026-05-31","l":"financial-overhead/bank-charges","amt":3367.72,"usd":36.0,"note":"Imported from November 2026 workbook"},{"id":"s243","date":"2026-06-30","l":"financial-overhead/bank-charges","amt":5451.4,"usd":58.27,"note":"Imported from November 2026 workbook"},{"id":"s244","date":"2026-07-31","l":"financial-overhead/bank-charges","amt":7606.81,"usd":81.31,"note":"Imported from November 2026 workbook"},{"id":"s245","date":"2026-08-31","l":"financial-overhead/bank-charges","amt":1914.29,"usd":20.46,"note":"Imported from November 2026 workbook"},{"id":"s246","date":"2026-09-30","l":"financial-overhead/bank-charges","amt":7426.41,"usd":79.38,"note":"Imported from November 2026 workbook"},{"id":"s247","date":"2026-10-31","l":"financial-overhead/bank-charges","amt":3649.81,"usd":39.01,"note":"Imported from November 2026 workbook"},{"id":"s248","date":"2026-11-30","l":"financial-overhead/bank-charges","amt":6786.91,"usd":72.55,"note":"Imported from November 2026 workbook"},{"id":"s249","date":"2026-05-31","l":"other-expenses/other-expenses","amt":3000,"usd":32.07,"note":"In the Sch of P&L but not carried into the P&L sheet, so it is not counted","x":1},{"id":"s250","date":"2026-04-30","l":"forex-currency/exchange-gain-or-loss-vendors","amt":6937.92,"usd":74.16,"note":"Imported from November 2026 workbook"},{"id":"s251","date":"2026-06-30","l":"forex-currency/exchange-gain-or-loss-vendors","amt":20927.96,"usd":223.71,"note":"Imported from November 2026 workbook"},{"id":"s252","date":"2026-07-31","l":"forex-currency/exchange-gain-or-loss-vendors","amt":3451.54,"usd":36.9,"note":"Imported from November 2026 workbook"},{"id":"s253","date":"2026-09-30","l":"forex-currency/exchange-gain-or-loss-vendors","amt":52.21,"usd":0.56,"note":"Imported from November 2026 workbook"},{"id":"s254","date":"2026-11-30","l":"forex-currency/exchange-gain-or-loss-vendors","amt":56.67,"usd":0.61,"note":"Imported from November 2026 workbook"},{"id":"s255","date":"2026-04-30","l":"forex-currency/foreign-exchange-loss-gain","amt":257930.19,"usd":2757.14,"note":"Imported from November 2026 workbook"},{"id":"s256","date":"2026-05-31","l":"forex-currency/foreign-exchange-loss-gain","amt":-73129.1,"usd":-781.71,"note":"Imported from November 2026 workbook"},{"id":"s257","date":"2026-06-30","l":"forex-currency/foreign-exchange-loss-gain","amt":-26539.13,"usd":-283.69,"note":"Imported from November 2026 workbook"},{"id":"s258","date":"2026-07-31","l":"forex-currency/foreign-exchange-loss-gain","amt":48151.01,"usd":514.71,"note":"Imported from November 2026 workbook"},{"id":"s259","date":"2026-08-31","l":"forex-currency/foreign-exchange-loss-gain","amt":-83502.23,"usd":-892.59,"note":"Imported from November 2026 workbook"},{"id":"s260","date":"2026-09-30","l":"forex-currency/foreign-exchange-loss-gain","amt":159528.33,"usd":1705.27,"note":"Imported from November 2026 workbook"},{"id":"s261","date":"2026-10-31","l":"forex-currency/foreign-exchange-loss-gain","amt":-192146.21,"usd":-2053.94,"note":"Imported from November 2026 workbook"},{"id":"s262","date":"2026-11-30","l":"forex-currency/foreign-exchange-loss-gain","amt":-469849.04,"usd":-5022.44,"note":"Imported from November 2026 workbook"},{"id":"s263","date":"2026-04-30","l":"forex-currency/currency-fluctuation-loss-gain","amt":46764.56,"usd":499.89,"note":"Imported from November 2026 workbook"},{"id":"s264","date":"2026-05-31","l":"forex-currency/currency-fluctuation-loss-gain","amt":35027.83,"usd":374.43,"note":"Imported from November 2026 workbook"},{"id":"s265","date":"2026-06-30","l":"forex-currency/currency-fluctuation-loss-gain","amt":-4234.16,"usd":-45.26,"note":"Imported from November 2026 workbook"},{"id":"s266","date":"2026-07-31","l":"forex-currency/currency-fluctuation-loss-gain","amt":78298.62,"usd":836.97,"note":"Imported from November 2026 workbook"},{"id":"s267","date":"2026-08-31","l":"forex-currency/currency-fluctuation-loss-gain","amt":84716.78,"usd":905.58,"note":"Imported from November 2026 workbook"},{"id":"s268","date":"2026-09-30","l":"forex-currency/currency-fluctuation-loss-gain","amt":25438.1,"usd":271.92,"note":"Imported from November 2026 workbook"},{"id":"s269","date":"2026-10-31","l":"forex-currency/currency-fluctuation-loss-gain","amt":31924.33,"usd":341.25,"note":"Imported from November 2026 workbook"},{"id":"s270","date":"2026-11-30","l":"forex-currency/currency-fluctuation-loss-gain","amt":66565.58,"usd":711.55,"note":"Imported from November 2026 workbook"},{"id":"s271","date":"2026-04-30","l":"depreciation/depreciation","amt":164318.45,"usd":1756.48,"note":"Imported from November 2026 workbook"},{"id":"s272","date":"2026-05-31","l":"depreciation/depreciation","amt":164318.45,"usd":1756.48,"note":"Imported from November 2026 workbook"},{"id":"s273","date":"2026-06-30","l":"depreciation/depreciation","amt":164318.45,"usd":1756.48,"note":"Imported from November 2026 workbook"},{"id":"s274","date":"2026-07-31","l":"depreciation/depreciation","amt":177834.22,"usd":1900.95,"note":"Imported from November 2026 workbook"},{"id":"s275","date":"2026-08-31","l":"depreciation/depreciation","amt":225932.72,"usd":2415.1,"note":"Imported from November 2026 workbook"},{"id":"s276","date":"2026-09-30","l":"depreciation/depreciation","amt":225932.72,"usd":2415.1,"note":"Imported from November 2026 workbook"},{"id":"s277","date":"2026-10-31","l":"depreciation/depreciation","amt":246618.05,"usd":2636.22,"note":"Imported from November 2026 workbook"},{"id":"s278","date":"2026-11-30","l":"depreciation/depreciation","amt":225932.72,"usd":2415.1,"note":"Imported from November 2026 workbook"}],"balance":{"2026-11":{"share_capital":1000000,"reserves":-14423096.55,"share_app":0,"dtl":0,"lt_prov":0,"payables":1421623.66,"other_cl":7410938.44,"st_prov":0,"tangible":3125000.81,"intangible":0,"investments":0,"dta":3455502,"lt_loans":0,"other_nca":0,"receivables":-14291504.0,"cash":2741839.97,"deposits":0,"other_ca":378626.74}},"settings":{"fyStart":4,"cur":"INR","rate":93.55,"scale":"full","bsRate":92.4783},"markup":{"2026-04":{"cap":55,"hc":27,"prior":0,"adj":954261,"mu":17,"rate":94.9578,"date":"2026-04-30","usdBooked":106783,"invBooked":10139845.41},"2026-05":{"cap":55,"hc":25,"prior":0,"adj":-65951.5,"mu":17,"rate":94.7502,"date":"2026-05-31","usdBooked":60868,"invBooked":5767275.01},"2026-06":{"cap":55,"hc":31,"prior":0,"adj":-182902.5,"mu":17,"rate":94.6009,"date":"2026-06-30","usdBooked":63949,"invBooked":6049588.96},"2026-07":{"cap":55,"hc":32,"prior":60000,"adj":-150100.5,"mu":17,"rate":95.4179,"date":"2026-07-31","usdBooked":69389,"invBooked":6620983.92},"2026-08":{"cap":55,"hc":40,"prior":0,"adj":-97488.5,"mu":17,"rate":95.2368,"date":"2026-08-31","usdBooked":88106,"invBooked":8390970.77},"2026-09":{"cap":55,"hc":41,"prior":0,"adj":-40497.5,"mu":17,"rate":95.9184,"date":"2026-09-30","usdBooked":87909,"invBooked":8432134.05},"2026-10":{"cap":55,"hc":40,"prior":0,"adj":-103288.5,"mu":17,"rate":94.9333,"date":"2026-10-31","usdBooked":82268,"invBooked":7809995.24},"2026-11":{"cap":55,"hc":37,"prior":0,"adj":-68438.5,"mu":17,"rate":92.4783,"date":"2026-11-30","usdBooked":85358,"invBooked":7893724.19}},"upto":{"2026-11":{"revenue/revenue-from-operations":660744.3858851015,"other-income/other-income":0,"administrative-overhead/audit-fees":0,"administrative-overhead/advertising-and-marketing":2672.37,"administrative-overhead/annual-amc-charges":0,"administrative-overhead/background-verification-charges":0,"administrative-overhead/business-promotion":0,"administrative-overhead/business-meals":610.33,"administrative-overhead/construction-services":905.44,"administrative-overhead/cable-charges":0,"administrative-overhead/consultancy-charges":0,"administrative-overhead/courier-charges":16.57,"administrative-overhead/contract-resource-others":0,"administrative-overhead/diesel-charges":0,"administrative-overhead/dsc-renewal-charges":0,"administrative-overhead/electricity-charges":1986.99,"administrative-overhead/event-expenses":481.03,"administrative-overhead/facility-management-expense":9856.28,"administrative-overhead/hiring-charges":0,"administrative-overhead/housekeeping-charges":572.74,"administrative-overhead/insurance-general":0,"administrative-overhead/it-support-services":97942.92,"administrative-overhead/ifsc-renewal-charges":2514.17,"administrative-overhead/isin-procession-annual-maintenance-charges":1189.15,"administrative-overhead/legal-sevices":0,"administrative-overhead/license-registration-fees":157.14,"administrative-overhead/maintenance-charges-savvy":5709.12,"administrative-overhead/membership-subscription-expenses":1603.42,"administrative-overhead/office-expenses":463.41,"administrative-overhead/office-maintenance":0,"administrative-overhead/printing-stationery":547.35,"administrative-overhead/professional-fees":8602.55,"administrative-overhead/professional-tax-employer":26.72,"administrative-overhead/rent-coffee-machine":187.07,"administrative-overhead/rate-taxes-including-ineligible-itc":1373.51,"administrative-overhead/rent-savvy":88016.25,"administrative-overhead/repairs-maintenance":264.86,"administrative-overhead/retainership-fees":3420.63,"administrative-overhead/sez-service-charges":10.69,"administrative-overhead/service-charges":141.9,"administrative-overhead/software-renewal-charges":241.8,"administrative-overhead/software-subscription-fees":446.42,"administrative-overhead/software-service-charges":0,"administrative-overhead/transportation-charges":0,"administrative-overhead/write-off":6.41,"administrative-overhead/water-charges":3186.32,"communication-overhead/internet":7294.22,"communication-overhead/telephone-charges":64.09,"employees-overhead/employees-other-deductions":0,"employees-overhead/airfare-charges":10711.43,"employees-overhead/bonus":19264.16,"employees-overhead/employer-contribution-to-pf":20800.41,"employees-overhead/gratuity":4825.62,"employees-overhead/hotel-accomodation-expenses":10220.12,"employees-overhead/insurance-premium-employees":3368.59,"employees-overhead/labour-welfare-fund-expense-a-c":8.02,"employees-overhead/leave-enchashment-vacation-accrual":-9310.8,"employees-overhead/notice-pay-recovery":0,"employees-overhead/perdiem-expenses":8516.68,"employees-overhead/salaries-wages":333511.68,"employees-overhead/staff-welfare":7982.29,"employees-overhead/training-fees":60.27,"employees-overhead/travelling-expenses-staff":9461.42,"employees-overhead/voluntary-provident-fund":0,"employees-overhead/notice-pay":0,"financial-overhead/bank-charges":454.6,"other-expenses/other-expenses":0,"forex-currency/exchange-gain-or-loss-vendors":335.93,"forex-currency/foreign-exchange-loss-gain":-4057.25,"forex-currency/currency-fluctuation-loss-gain":3896.33,"depreciation/depreciation":17051.91}},"bsn":{"2026-11":{"payables":[{"n":"ADP India Private Limited","inr":10835,"usd":117.16},{"n":"Annpurna Tiffin And Food Services","inr":80000,"usd":865.07},{"n":"Arbuda Marketing","inr":2200,"usd":23.79},{"n":"Disha Consultancy Services","inr":162000,"usd":1751.76},{"n":"Evista Exim OPC Private Limited","inr":15187,"usd":164.22},{"n":"Excelsior Travels Pvt. Ltd.","inr":2439,"usd":26.37},{"n":"KFin Technologies Limited","inr":92040,"usd":995.26},{"n":"Krunalsinh Vaghela","inr":1020,"usd":11.03},{"n":"Opt It Technologies India Pvt. Ltd","inr":166600,"usd":1801.5},{"n":"Sandip Shah (Reimbursement)","inr":1318,"usd":14.25},{"n":"Savvy Realty Creators LLP","inr":539148,"usd":5829.99},{"n":"Shree XPOSS","inr":115592,"usd":1249.94},{"n":"Sheladia Infrastructure & Prarabdh Hospitality","inr":64000,"usd":692.05},{"n":"Sooraj Hindurao Jadhav","inr":1500,"usd":16.22},{"n":"Swift India Corporate Services LLP","inr":85844.66,"usd":928.27},{"n":"The Sojourn","inr":81900,"usd":885.61}],"other_cl":[{"n":"Salary Payable","inr":-46575,"usd":-503.63},{"n":"Audit Fees payable","inr":120000,"usd":1297.6},{"n":"TDS Payable","inr":615263.94,"usd":6653.06},{"n":"Professional Tax Payable","inr":7400,"usd":80.02},{"n":"Provident Fund Payable","inr":497380,"usd":5378.34},{"n":"Bonus Payable","inr":1786712,"usd":19320.34},{"n":"Gratuity Payable","inr":934822,"usd":10108.56},{"n":"Deferred Rent","inr":2576576.5,"usd":27861.42},{"n":"Deferred Maintenance","inr":181672,"usd":1964.48},{"n":"Provision for Vacation Accrual","inr":737687,"usd":7976.87}],"receivables":[{"n":"Eton Solutions LP - Advance received","inr":-14291504.0,"usd":-154539}],"cash":[{"n":"Kotak Mahindra Bank(INR)","inr":2579817.99,"usd":27896.47},{"n":"Kotak Mahindra Bank(USD)","inr":162021.98,"usd":1752.0}],"other_ca":[{"n":"Electricity deposit","inr":106360,"usd":1150.11},{"n":"Miteshbhai Chaudhari","inr":3705,"usd":40.06},{"n":"Tata AIA Life Insurance Company Limited","inr":874.67,"usd":9.46},{"n":"ManipalCigna Health Insurance Company Limited","inr":5724,"usd":61.9},{"n":"Prepaid Internet Charges","inr":129142.73,"usd":1396.47},{"n":"Prepaid Insurance","inr":40089.02,"usd":433.5},{"n":"Prepaid Software Charges","inr":45800.62,"usd":495.26},{"n":"Prepaid Professional Fees","inr":46930.7,"usd":507.48}]}},"bsroll":{"2026-11":{"open":-14999976.28,"openUsd":-162199.96,"profit":576879.73,"profitUsd":6238.0,"close":-14423096.55,"closeUsd":-155961.96}},"bsusd":{"2026-11":{"share_capital":10813.35,"reserves":-155961.96,"share_app":0,"dtl":0,"lt_prov":0,"payables":15372.51,"other_cl":80137.05,"st_prov":0,"tangible":33791.72,"intangible":0,"investments":0,"dta":37365.54,"lt_loans":0,"other_nca":0,"receivables":-154539,"cash":29648.47,"deposits":0,"other_ca":4094.22}},"forex":{"2026-11":[{"n":"Balance as on 01-11-2026","usd":154985,"inr":14713237.5,"rate":94.9333},{"n":"Add: Remmitence as on","usd":0,"inr":0,"rate":94.8913},{"n":"Add: Remmitence as on 02-11-2026","usd":29960,"inr":2842469.98,"rate":94.8755},{"n":"Add: Remmitence as on 23-11-2026","usd":54952,"inr":5099369.75,"rate":92.7968},{"n":"Add: Remmitence as on","usd":0,"inr":0,"rate":""},{"n":"Less: Invioce Raised as on  30-11-2026","usd":-85358,"inr":-7893724.19,"rate":92.4783},{"n":"Dollars","usd":154539,"inr":14761353.05,"rate":92.4783},{"n":"INR","usd":14291504.003700001,"inr":-469849.04,"rate":"Forex Gain"}]},"notional":[{"n":"Deferred Rent","open":2002905,"m":[99754,67702.5,67702.5,67702.5,67702.5,67702.5,67702.5,67702.5],"total":2576576.5},{"n":"Deferred Maintenance","open":129912,"m":[7361,7361,7361,7361,7361,7361,7361,233],"total":181672},{"n":"Vacation Accrual","open":1608712,"m":[-1061376,-9112,107839,75037,22425,-34566,28225,503],"total":737687}],"dep":{"2026-11":[{"n":"Plant and machinery","gross":17381,"month":219.26,"acc":4598.1,"net":12782.9},{"n":"Computer and Accessories","gross":5313452,"month":202591.14,"acc":2757486.32,"net":2555965.68},{"n":"Furniture and fixtures","gross":0,"month":0,"acc":0,"net":0},{"n":"Office Equipment","gross":808210,"month":17054.42,"acc":490567.31,"net":317642.69},{"n":"Electrical Fittings & Installations","gross":332400,"month":5560.38,"acc":105226.99,"net":227173.01},{"n":"Servers & Networks","gross":20250,"month":507.52,"acc":8813.46,"net":11436.54}]},"invoice":{"2026-11":{"no":"8/2026-27","date":"2026-11-30","to":"Eton Solutions L.P., 5915 Farrington Road, Suite 201, Chapel Hill, North Carolina 27517, USA","desc":"Operations & Software Development Fees","usd":85358,"gst":"GST exempted (export of services, Section 13 of the IGST Act)"}}};
+</script>
+<script>
+(function(){
+"use strict";
+const MON=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const MS=MON.map(m=>m.slice(0,3));
+const LS="fm.state.v1", LU="fm.ui.v1";
+const clone=o=>JSON.parse(JSON.stringify(o));
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=(s,r=document)=>r.querySelector(s);
+
+let S=(()=>{
+  let o=null;
+  try{const r=localStorage.getItem(LS);if(r){o=JSON.parse(r);if(!(o&&o.txns&&o.groups))o=null}}catch(e){}
+  if(!o)return clone(SEED);
+  if(o.ver===SEED.ver)return o;
+  const n=clone(SEED),gid=new Set(n.groups.map(g=>g.id)),lid=new Set(n.ledgers.map(l=>l.id));
+  o.groups.forEach(g=>{if(!gid.has(g.id))n.groups.push(g)});
+  o.ledgers.forEach(l=>{if(!lid.has(l.id))n.ledgers.push(l)});
+  o.txns.forEach(t=>{if(!String(t.id).startsWith("s"))n.txns.push(t)});
+  Object.keys(o.balance||{}).forEach(k=>{if(!n.balance[k])n.balance[k]=o.balance[k]});
+  n.settings=Object.assign({},n.settings,o.settings||{});
+  if(!["INR","USD","BOTH"].includes(n.settings.cur))n.settings.cur="INR";
+  return n})();
+let U=(()=>{try{const r=localStorage.getItem(LU);if(r)return JSON.parse(r)}catch(e){}return null})();
+if(!U){ // open on the latest month that has data
+  let mx=0;S.txns.forEach(t=>{const y=ymOf(t.date);if(y>mx)mx=y});
+  const fs=S.settings.fyStart,y=Math.floor(mx/12),m=mx%12+1;
+  U={tab:"overview",mode:"ytd",fy:(m>=fs?y:y-1),m:m,open:{},filt:{q:"",g:"",l:"",scope:"period"},showZero:false};
+}
+function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+function saveU(){try{localStorage.setItem(LU,JSON.stringify(U))}catch(e){}}
+function ymOf(d){return (+d.slice(0,4))*12+(+d.slice(5,7))-1}
+const ym=(y,m)=>y*12+m-1;
+const fsm=()=>S.settings.fyStart;
+const fyLabel=fy=>fsm()===1?String(fy):fy+"-"+String((fy+1)%100).padStart(2,"0");
+const ymName=v=>MON[v%12]+" "+Math.floor(v/12);
+const ymShort=v=>MS[v%12]+" "+Math.floor(v/12);
+function selYm(){return ym(U.fy+(U.m<fsm()?1:0),U.m)}
+function fyStartYm(){return ym(U.fy,fsm())}
+function monthsOfFY(){const a=fyStartYm();return Array.from({length:12},(_,i)=>a+i)}
+
+/* ---------- index ---------- */
+let AGG=new Map(),AGGU=new Map(),AGGN=new Map(),LED=new Map(),GRP=new Map();
+const tu=t=>t.usd!==undefined?t.usd:t.amt/S.settings.rate;
+function reindex(){
+  AGG=new Map();AGGU=new Map();AGGN=new Map();LED=new Map(S.ledgers.map(l=>[l.id,l]));GRP=new Map(S.groups.map(g=>[g.id,g]));
+  const add=(M,id,k,v)=>{let m=M.get(id);if(!m){m=new Map();M.set(id,m)}m.set(k,(m.get(k)||0)+v)};
+  for(const t of S.txns){if(t.x)continue;const k=ymOf(t.date);add(AGG,t.l,k,t.amt);add(AGGU,t.l,k,tu(t));if(!String(t.id).startsWith("s"))add(AGGN,t.l,k,tu(t))}
+}
+reindex();
+const isUsd=()=>S.settings.cur==="USD",isBoth=()=>S.settings.cur==="BOTH";
+function msum(M,id,a,b){const m=M.get(id);if(!m)return 0;let s=0;for(const[k,v]of m)if(k>=a&&k<=b)s+=v;return s}
+function uptoFor(a,b){
+  if(S.seedTouched)return null;
+  for(const k in (S.upto||{})){const y=+k.slice(0,4),mo=+k.slice(5,7);if(b===ym(y,mo)&&a===ym(mo>=fsm()?y:y-1,fsm()))return S.upto[k]}
+  return null;
+}
+function lsum(id,a,b,u){
+  if(u===undefined)u=isUsd();
+  if(!u)return msum(AGG,id,a,b);
+  const o=uptoFor(a,b);if(o&&o[id]!==undefined)return o[id]+msum(AGGN,id,a,b);
+  return msum(AGGU,id,a,b);
+}
+const gLedgers=gid=>S.ledgers.filter(l=>l.g===gid);
+function gsum(gid,a,b,u){return gLedgers(gid).reduce((s,l)=>s+lsum(l.id,a,b,u),0)}
+function totals(a,b,u){
+  let inc=0,rev=0,exp=0,dep=0;
+  for(const g of S.groups){const v=gsum(g.id,a,b,u);if(g.kind==="income"){inc+=v;if(g.id==="revenue")rev+=v}else if(g.dep)dep+=v;else exp+=v}
+  return{inc,rev,oth:inc-rev,exp,dep,pbd:inc-exp,net:inc-exp-dep,spend:exp+dep};
+}
+function range(mode=U.mode){
+  const s=selYm(),f=fyStartYm(),i=s-f;
+  if(mode==="month")return[s,s];
+  if(mode==="quarter"){const q=f+Math.floor(i/3)*3;return[q,q+2]}
+  if(mode==="ytd")return[f,s];
+  if(mode==="fy")return[f,f+11];
+  return[-1e9,1e9];
+}
+function prevRange(){
+  const[a,b]=range();
+  if(U.mode==="month")return[a-1,b-1];
+  if(U.mode==="quarter")return[a-3,b-3];
+  if(U.mode==="ytd"||U.mode==="fy")return[a-12,b-12];
+  return null;
+}
+function periodLabel(mode=U.mode){
+  const[a,b]=range(mode);
+  if(mode==="month")return ymName(a);
+  if(mode==="quarter")return`Quarter ${Math.floor((a-fyStartYm())/3)+1} of ${fsm()===1?"year":"FY"} ${fyLabel(U.fy)} (${MS[a%12]} to ${ymShort(b)})`;
+  if(mode==="ytd")return`${MS[a%12]} ${Math.floor(a/12)} to ${ymName(b)} (${fsm()===1?"year":"FY"} ${fyLabel(U.fy)})`;
+  if(mode==="fy")return`${fsm()===1?"Calendar year":"Financial year"} ${fyLabel(U.fy)} (${MS[a%12]} ${Math.floor(a/12)} to ${ymShort(b)})`;
+  return"All time";
+}
+
+/* ---------- money ---------- */
+const curNow=()=>isUsd()?"USD":"INR";
+function fmt(x,opt={}){
+  const c=opt.c||curNow();let v=x;
+  if(!v||Math.abs(v)<0.005)return opt.dash===false?"0":"–";
+  const sc=c==="INR"?S.settings.scale:"full";
+  let dec=opt.dec??(c==="USD"?2:0);
+  if(sc==="lakh"){v/=1e5;dec=2}else if(sc==="crore"){v/=1e7;dec=3}
+  const s=Math.abs(v).toLocaleString(c==="USD"?"en-US":"en-IN",{minimumFractionDigits:dec,maximumFractionDigits:dec});
+  return v<0?"("+s+")":s;
+}
+function unit(c){if(!c&&isBoth())return"₹ and $";c=c||curNow();if(c==="USD")return"$";const sc=S.settings.scale;return sc==="lakh"?"₹ lakh":sc==="crore"?"₹ crore":"₹"}
+function compact(x){
+  const v=x,a=Math.abs(v),sg=v<0?"-":"";
+  if(isUsd()){if(a>=1e6)return sg+(a/1e6).toFixed(1)+"M";if(a>=1e3)return sg+(a/1e3).toFixed(0)+"K";return sg+a.toFixed(0)}
+  if(a>=1e7)return sg+(a/1e7).toFixed(1)+" Cr";if(a>=1e5)return sg+(a/1e5).toFixed(1)+" L";if(a>=1e3)return sg+(a/1e3).toFixed(0)+"K";return sg+a.toFixed(0)
+}
+const cls=x=>x<0?"neg":"";
+function fdate(d){return d.slice(8,10)+" "+MS[+d.slice(5,7)-1]+" "+d.slice(0,4)}
+function money(x,c){c=c||curNow();const sy=c==="USD"?"$":"₹";const sc=c==="INR"?(S.settings.scale==="lakh"?" L":S.settings.scale==="crore"?" Cr":""):"";const f=fmt(x,{dash:false,c});return f[0]==="("?"−"+sy+f.slice(1,-1)+sc:sy+f+sc}
+
+/* ---------- shell ---------- */
+function toast(msg){const t=$("#toast");t.innerHTML=`<div class="toast" role="status">${esc(msg)}</div>`;clearTimeout(toast.h);toast.h=setTimeout(()=>t.innerHTML="",2600)}
+function yearOptions(){let o="";const lo=Math.min(1990,U.fy),hi=Math.max(2100,U.fy);for(let y=hi;y>=lo;y--)o+=`<option value="${y}"${y===U.fy?" selected":""}>${fyLabel(y)}</option>`;return o}
+function monthOptions(){return monthsOfFY().map(v=>`<option value="${v%12+1}"${v%12+1===U.m?" selected":""}>${ymName(v)}</option>`).join("")}
+const TABS=[["overview","Overview"],["pl","Profit & loss"],["schedule","Monthly schedule"],["income","Revenue & mark-up"],["explain","Why, how, when"],["entries","Entries"],["bs","Balance sheet"],["settings","Settings"]];
+function shell(){
+  $("#app").innerHTML=`
+  <header class="bar">
+    <div class="grp">
+      <button class="btn ic" data-act="prev" aria-label="Previous month">‹</button>
+      <select class="sel" id="selMonth" aria-label="Month">${monthOptions()}</select>
+      <select class="sel" id="selYear" aria-label="${fsm()===1?"Year":"Financial year"}" title="${fsm()===1?"Year":"Financial year"}">${yearOptions()}</select>
+      <button class="btn ic" data-act="next" aria-label="Next month">›</button>
+    </div>
+    <div class="seg" role="group" aria-label="Period">${[["month","Month"],["quarter","Quarter"],["ytd","Year to date"],["fy","Full year"],["all","All time"]].map(([k,l])=>`<button data-mode="${k}" aria-pressed="${U.mode===k}">${l}</button>`).join("")}</div>
+    <span class="spacer"></span>
+    <div class="seg" role="group" aria-label="Currency">${[["INR","₹ INR"],["USD","$ USD"],["BOTH","₹ + $"]].map(([c,l])=>`<button data-cur="${c}" aria-pressed="${S.settings.cur===c}">${l}</button>`).join("")}</div>
+    <button class="btn pri" data-act="add">+ Add entry</button>
+  </header>
+  <nav class="tabs" role="tablist">${TABS.map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${U.tab===k}">${l}</button>`).join("")}</nav>
+  <main id="main"></main>`;
+  view();
+}
+function view(){
+  const m=$("#main");if(!m)return;
+  ({overview:vOverview,pl:vPL,schedule:vSchedule,income:vIncome,explain:vExplain,entries:vEntries,bs:vBS,settings:vSettings}[U.tab]||vOverview)(m);
+}
+function syncBar(){
+  $("#selMonth").innerHTML=monthOptions();$("#selYear").innerHTML=yearOptions();
+  document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===U.mode)));
+  document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===U.tab)));
+}
+function refresh(){saveU();syncBar();view()}
+function shiftMonth(d){
+  const v=selYm()+d,y=Math.floor(v/12),m=v%12+1;
+  U.m=m;U.fy=m>=fsm()?y:y-1;
+}
+
+/* ---------- overview ---------- */
+function delta(cur,prev,goodUp=true){
+  if(prev===null)return`<span class="d">&nbsp;</span>`;
+  if(prev===undefined)return`<span class="d">no earlier data to compare</span>`;
+  const d=cur-prev;if(Math.abs(d)<0.5)return`<span class="d">same as previous period</span>`;
+  const good=(d>0)===goodUp;
+  return`<span class="d ${good?"pos":"neg"}">${d>0?"▲ +":"▼ −"}${fmt(Math.abs(d),{dash:false})} vs previous period</span>`;
+}
+function vOverview(m){
+  const[a,b]=range(),T=totals(a,b),pr=prevRange(),P0=pr?totals(pr[0],pr[1]):null,P=P0&&(Math.abs(P0.inc)+Math.abs(P0.spend)>0.5)?P0:(pr?undefined:null);
+  const margin=T.inc?T.net/T.inc*100:0,TU=isBoth()?totals(a,b,true):null;
+  const tile=(l,vI,vU,dl,c)=>`<div class="kpi"><div class="l">${l}</div><div class="v ${c||""}">${money(vI)}</div>${TU?`<div class="d num ${c||""}" style="font-size:15px;margin-bottom:2px">${money(vU,"USD")}</div>`:""}${dl}</div>`;
+  // chart across the FY
+  const ms=monthsOfFY(),data=ms.map(v=>{const t=totals(v,v);return{v,inc:t.inc,exp:t.spend,net:t.net}});
+  const chart=barChart(data);
+  // breakdown by group
+  const gs=S.groups.filter(g=>g.kind==="expense").map(g=>({g,v:gsum(g.id,a,b)})).filter(x=>x.v>0.5).sort((x,y)=>y.v-x.v);
+  const tot=gs.reduce((s,x)=>s+x.v,0)||1,mx=gs[0]?gs[0].v:1;
+  const accts=S.ledgers.filter(l=>GRP.get(l.g).kind==="expense").map(l=>({l,v:lsum(l.id,a,b)})).filter(x=>x.v>0.5).sort((x,y)=>y.v-x.v).slice(0,8);
+  const amx=accts[0]?accts[0].v:1;
+  m.innerHTML=`
+  <p class="plabel">Showing <b>${esc(periodLabel())}</b> · amounts in <span class="chip">${esc(unit())}</span></p>
+  <div class="kpis">
+    ${tile("Revenue",T.rev,TU&&TU.rev,delta(T.rev,(P?P.rev:P),true))}
+    ${tile("Other income",T.oth,TU&&TU.oth,delta(T.oth,(P?P.oth:P),true))}
+    ${tile("Expenses",T.spend,TU&&TU.spend,delta(T.spend,(P?P.spend:P),false))}
+    ${tile("Net profit (from P&amp;L)",T.net,TU&&TU.net,delta(T.net,(P?P.net:P),true),cls(T.net))}
+    <div class="kpi"><div class="l">Profit margin (P&amp;L)</div><div class="v ${cls(margin)}">${T.inc?margin.toFixed(1)+"%":"–"}</div><span class="d">net profit ÷ total income</span></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h3>${fsm()===1?"Year":"Financial year"} ${esc(fyLabel(U.fy))}, month by month</h3>${chart}</div>
+    <div class="card"><h3>Where the money went</h3>
+      ${gs.length?`<div class="bars">${gs.map(x=>`<div class="row"><span class="nm" title="${esc(x.g.name)}">${esc(x.g.name)}</span><div class="tr"><div class="fl" style="width:${x.v/mx*100}%"></div></div><span class="num">${(x.v/tot*100).toFixed(1)}%</span></div>`).join("")}</div>`:`<div class="empty">No expenses in this period.</div>`}
+    </div>
+  </div>
+  <div class="card"><h3>Biggest expense accounts</h3>
+    ${accts.length?`<div class="bars">${accts.map(x=>`<div class="row"><span class="nm" title="${esc(x.l.name)}">${esc(x.l.name)}</span><div class="tr"><div class="fl" style="width:${x.v/amx*100}%"></div></div><span class="num">${fmt(x.v)}</span></div>`).join("")}</div>`:`<div class="empty">Nothing recorded for this period. Use “Add entry” to start.</div>`}
+  </div>
+`;
+}
+function barChart(data){
+  const W=760,H=270,L=58,R=10,Tp=14,B=34,iw=W-L-R,ih=H-Tp-B;
+  let mn=0,mx=0;data.forEach(d=>{mx=Math.max(mx,d.inc,d.exp,d.net);mn=Math.min(mn,d.net)});
+  if(mx===0&&mn===0)mx=1;
+  const step=niceStep((mx-mn)/4),top=Math.ceil(mx/step)*step,bot=Math.floor(mn/step)*step;
+  const y=v=>Tp+ih*(1-(v-bot)/(top-bot||1));
+  let g="";
+  for(let t=bot;t<=top+1e-6;t+=step){g+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L-8}" y="${y(t)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${esc(compact(t))}</text>`}
+  const bw=iw/data.length,sel=selYm();let bars="";
+  data.forEach((d,i)=>{
+    const x0=L+i*bw,w=bw*0.34,cx=x0+bw/2;
+    if(d.v===sel)bars+=`<rect x="${x0+2}" y="${Tp}" width="${bw-4}" height="${ih}" rx="4" fill="var(--accent-soft)"/>`;
+    bars+=`<rect x="${cx-w-1}" y="${Math.min(y(d.inc),y(0))}" width="${w}" height="${Math.abs(y(d.inc)-y(0))}" fill="var(--rev)" rx="2"><title>${esc(ymName(d.v))} revenue ${esc(money(d.inc))}</title></rect>`;
+    bars+=`<rect x="${cx+1}" y="${Math.min(y(d.exp),y(0))}" width="${w}" height="${Math.abs(y(d.exp)-y(0))}" fill="var(--exp)" rx="2"><title>${esc(ymName(d.v))} expenses ${esc(money(d.exp))}</title></rect>`;
+    if(d.inc||d.exp)bars+=`<circle cx="${cx}" cy="${y(d.net)}" r="3.5" fill="var(--net)" stroke="var(--surface)" stroke-width="1.5"><title>${esc(ymName(d.v))} net ${esc(money(d.net))}</title></circle>`;
+    bars+=`<text x="${cx}" y="${H-12}" text-anchor="middle" font-size="11" fill="var(--muted)">${MS[d.v%12]}</text>`;
+  });
+  return`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Revenue, expenses and net profit by month" style="display:block;max-width:100%;height:auto">${g}<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line2)"/>${bars}</svg>
+  <div class="muted" style="display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;margin-top:6px"><span><b style="color:var(--rev)">■</b> Revenue</span><span><b style="color:var(--exp)">■</b> Expenses</span><span><b style="color:var(--net)">●</b> Net profit</span></div>`;
+}
+function niceStep(r){if(r<=0)return 1;const p=Math.pow(10,Math.floor(Math.log10(r))),n=r/p;return(n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p}
+
+/* ---------- P&L ---------- */
+function vPL(m){
+  const s=selYm(),f=fyStartYm(),both=isBoth(),us=isUsd();
+  const per=[{h:"For "+ymShort(s),a:s,b:s},{h:"Upto "+ymShort(s),a:f,b:s}];
+  if(U.mode!=="month"&&U.mode!=="ytd"){const[a,b]=range();per.push({h:U.mode==="all"?"All time":U.mode==="fy"?"Full year "+fyLabel(U.fy):"Quarter",a,b})}
+  const cols=[];
+  per.forEach(p=>{if(both){cols.push({h:p.h+" ₹",a:p.a,b:p.b,u:false,c:"INR"});cols.push({h:p.h+" $",a:p.a,b:p.b,u:true,c:"USD"})}else cols.push({h:p.h,a:p.a,b:p.b,u:us,c:us?"USD":"INR"})});
+  const cell=(v,c)=>`<td class="${v<0?"neg":Math.abs(v)<.005?"z":""}">${fmt(v,{c})}</td>`;
+  let h=`<tr><th>Particulars</th>${cols.map(c=>`<th>${esc(c.h)}</th>`).join("")}</tr>`,r="";
+  const groupRows=(kind,dep)=>S.groups.filter(g=>g.kind===kind&&!!g.dep===dep).map(g=>{
+    const open=U.open[g.id];
+    let x=`<tr class="grow" data-toggle="${esc(g.id)}"><td><span class="caret ${open?"o":""}">▶</span>${esc(g.name)}</td>${cols.map(c=>cell(gsum(g.id,c.a,c.b,c.u),c.c)).join("")}</tr>`;
+    if(open)x+=gLedgers(g.id).filter(l=>cols.some(c=>Math.abs(lsum(l.id,c.a,c.b,c.u))>.004)).map(l=>`<tr class="item"><td>${esc(l.name)}</td>${cols.map(c=>cell(lsum(l.id,c.a,c.b,c.u),c.c)).join("")}</tr>`).join("");
+    return x}).join("");
+  const T=cols.map(c=>totals(c.a,c.b,c.u));
+  r+=`<tr><td colspan="${cols.length+1}" class="sec" style="border:0;background:none">Income</td></tr>`+groupRows("income",false);
+  r+=`<tr class="tot"><td>Total income</td>${T.map((t,i)=>cell(t.inc,cols[i].c)).join("")}</tr>`;
+  r+=`<tr><td colspan="${cols.length+1}" class="sec" style="border:0;background:none">Expenses</td></tr>`+groupRows("expense",false);
+  r+=`<tr class="tot"><td>Total expenses</td>${T.map((t,i)=>cell(t.exp,cols[i].c)).join("")}</tr>`;
+  r+=`<tr class="tot"><td>Profit before depreciation</td>${T.map((t,i)=>cell(t.pbd,cols[i].c)).join("")}</tr>`;
+  r+=groupRows("expense",true);
+  r+=`<tr class="key"><td>Net profit / (loss)</td>${T.map((t,i)=>`<td class="${cls(t.net)}">${fmt(t.net,{dash:false,c:cols[i].c})}</td>`).join("")}</tr>`;
+  r+=`<tr class="tot"><td>Profit margin (net profit ÷ total income)</td>${T.map(t=>`<td class="${cls(t.net)}">${t.inc?(t.net/t.inc*100).toFixed(1)+"%":"–"}</td>`).join("")}</tr>`;
+  m.innerHTML=`<p class="plabel">Profit and loss statement · amounts in <span class="chip">${esc(unit())}</span> · click a heading to see its accounts${both||us?" · dollar figures are the ones in the workbook’s $ columns":""}</p>
+  <div class="tw"><table><thead>${h}</thead><tbody>${r}</tbody></table></div>`;
+}
+
+/* ---------- monthly schedule ---------- */
+function mmRow(vals){
+  const nz=vals.map((v,i)=>[v,i]).filter(x=>Math.abs(x[0])>.004);if(!nz.length)return null;
+  let lo=nz[0],hi=nz[0];nz.forEach(x=>{if(x[0]<lo[0])lo=x;if(x[0]>hi[0])hi=x});
+  return{lo,hi,multi:nz.length>1&&lo[0]!==hi[0]};
+}
+function vSchedule(m){
+  const ms=monthsOfFY(),a=ms[0],b=ms[11];
+  const head=`<tr><th>Account</th>${ms.map(v=>`<th>${MS[v%12]} ${String(Math.floor(v/12)).slice(2)}</th>`).join("")}<th>Total</th><th>Min</th><th>Max</th></tr>`;
+  const mmCells=(r)=>{
+    if(!r)return`<td class="z">–</td><td class="z">–</td>`;
+    const one=(p,c)=>`<td class="${c}" title="${esc(ymName(ms[p[1]]))}">${fmt(p[0],{dash:false})} <span class="muted" style="font-size:11px">${MS[ms[p[1]]%12]}</span></td>`;
+    return one(r.lo,"mn")+one(r.hi,"mx");
+  };
+  const mark=(r,i)=>r&&r.multi?(i===r.lo[1]?" mn":i===r.hi[1]?" mx":""):"";
+  const cell=(v,l,mo,r,i)=>`<td class="cell ${v<0?"neg":v===0?"z":""}${mark(r,i)}" data-lm="${esc(l)}|${mo}" title="Open entries">${fmt(v)}</td>`;
+  const plain=(vals,r)=>vals.map((v,i)=>`<td class="${v<0?"neg":""}${mark(r,i)}">${fmt(v)}</td>`).join("");
+  let body="";
+  const drawGroups=kind=>{
+    for(const g of S.groups.filter(g=>g.kind===kind)){
+      const ls=gLedgers(g.id).filter(l=>U.showZero||Math.abs(lsum(l.id,a,b))>.004);
+      if(!ls.length&&!U.showZero)continue;
+      const open=U.open["s"+g.id]!==false,gv=ms.map(v=>gsum(g.id,v,v)),gr=mmRow(gv);
+      body+=`<tr class="grow" data-toggle="s${esc(g.id)}"><td><span class="caret ${open?"o":""}">▶</span>${esc(g.name)}</td>${plain(gv,gr)}<td>${fmt(gsum(g.id,a,b))}</td>${mmCells(gr)}</tr>`;
+      if(open)body+=ls.map(l=>{const lv=ms.map(v=>lsum(l.id,v,v)),r=mmRow(lv);return`<tr class="item"><td title="${esc(l.name)}">${esc(l.name)}</td>${lv.map((v,i)=>cell(v,l.id,ms[i],r,i)).join("")}<td>${fmt(lsum(l.id,a,b))}</td>${mmCells(r)}</tr>`}).join("");
+    }};
+  drawGroups("income");
+  const iv=ms.map(v=>totals(v,v).inc),ir=mmRow(iv);
+  body+=`<tr class="tot"><td>Total income</td>${plain(iv,ir)}<td>${fmt(totals(a,b).inc)}</td>${mmCells(ir)}</tr>`;
+  drawGroups("expense");
+  const ev=ms.map(v=>totals(v,v).spend),er=mmRow(ev);
+  body+=`<tr class="tot"><td>Total expenses</td>${plain(ev,er)}<td>${fmt(totals(a,b).spend)}</td>${mmCells(er)}</tr>`;
+  const nv=ms.map(v=>totals(v,v).net),nr=mmRow(nv);
+  body+=`<tr class="key"><td>Net profit / (loss)</td>${nv.map((n,i)=>`<td class="${cls(n)}${mark(nr,i)}">${fmt(n)}</td>`).join("")}<td class="${cls(totals(a,b).net)}">${fmt(totals(a,b).net)}</td>${mmCells(nr)}</tr>`;
+  m.innerHTML=`<div class="filters" style="margin-top:0"><p class="plabel" style="margin:0">Every account, month by month for <b>${fsm()===1?"year":"FY"} ${esc(fyLabel(U.fy))}</b> · <span class="chip">${esc(unit())}</span> · click any amount to see its entries · <span class="pill i">green</span> lowest month, <span class="pill e">orange</span> highest month</p><span class="spacer"></span>
+  <label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="zeroChk" ${U.showZero?"checked":""}> Show accounts with no amounts</label></div>
+  <div class="tw sticky1"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+}
+
+/* ---------- entries ---------- */
+let EDIT=null;
+function vEntries(m){
+  const kindDef=EDIT?GRP.get(LED.get(EDIT.l)?.g)?.kind||"expense":"expense";
+  const d=EDIT?EDIT.date:defaultDate();
+  m.innerHTML=`
+  <div class="card" id="formCard">
+    <h3>${EDIT?"Edit entry":"Add an entry"}</h3>
+    <form class="form" id="entryForm" autocomplete="off">
+      <label>Type<select class="sel" id="fType"><option value="expense"${kindDef==="expense"?" selected":""}>Expense</option><option value="income"${kindDef==="income"?" selected":""}>Income</option></select></label>
+      <label>Date<input class="inp" type="date" id="fDate" value="${esc(d)}" required></label>
+      <label>Group<select class="sel" id="fGroup"></select></label>
+      <label>Account<select class="sel" id="fLed"></select></label>
+      <label id="newGW" hidden>New group name<input class="inp" id="fNewG" maxlength="60"></label>
+      <label id="newLW" hidden>New account name<input class="inp" id="fNewL" maxlength="80"></label>
+      <label>Amount<input class="inp" type="number" step="0.01" id="fAmt" required value="${EDIT?esc(EDIT.orig??EDIT.amt):""}" placeholder="0.00"></label>
+      <label>Amount is in<select class="sel" id="fCur"><option value="INR"${EDIT&&EDIT.cur==="USD"?"":" selected"}>₹ INR</option><option value="USD"${EDIT&&EDIT.cur==="USD"?" selected":""}>$ USD (at ${esc(S.settings.rate)})</option></select></label>
+      <label class="wide">Description, party or invoice no.<input class="inp" id="fNote" maxlength="200" value="${EDIT?esc(EDIT.note||""):""}" placeholder="Optional"></label>
+      <div style="display:flex;gap:8px"><button class="btn pri" type="submit">${EDIT?"Save changes":"Add entry"}</button>${EDIT?`<button class="btn" type="button" data-act="cancelEdit">Cancel</button>`:""}</div>
+    </form>
+    <p class="muted" style="margin:8px 0 0;font-size:12.5px">Use a negative amount for a credit note, refund or exchange gain. Entries are saved in rupees.</p>
+  </div>
+  <div class="filters">
+    <input class="inp" id="fQ" type="search" placeholder="Search description or account" value="${esc(U.filt.q)}" style="min-width:210px;flex:1">
+    <select class="sel" id="flG"><option value="">All groups</option>${S.groups.map(g=>`<option value="${esc(g.id)}"${U.filt.g===g.id?" selected":""}>${esc(g.name)}</option>`).join("")}</select>
+    <select class="sel" id="flL"><option value="">All accounts</option>${S.ledgers.filter(l=>!U.filt.g||l.g===U.filt.g).map(l=>`<option value="${esc(l.id)}"${U.filt.l===l.id?" selected":""}>${esc(l.name)}</option>`).join("")}</select>
+    <div class="seg" role="group" aria-label="Entries shown"><button data-scope="period" aria-pressed="${U.filt.scope==="period"}">This period</button><button data-scope="month" aria-pressed="${U.filt.scope==="month"}">Selected month</button><button data-scope="all" aria-pressed="${U.filt.scope==="all"}">All dates</button></div>
+  </div>
+  <div id="entryList"></div>`;
+  fillGroups();fillLedgers();entryList();
+}
+function defaultDate(){
+  const s=selYm(),y=Math.floor(s/12),mo=s%12+1,now=new Date(),t=new Date(now.getTime()-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+  if(+t.slice(0,4)===y&&+t.slice(5,7)===mo)return t;
+  return y+"-"+String(mo).padStart(2,"0")+"-"+String(new Date(y,mo,0).getDate()).padStart(2,"0");
+}
+function fillGroups(sel){
+  const kind=$("#fType").value,gs=S.groups.filter(g=>g.kind===kind);
+  const cur=sel||(EDIT&&LED.get(EDIT.l)?.g)||$("#fGroup").value;
+  $("#fGroup").innerHTML=gs.map(g=>`<option value="${esc(g.id)}"${g.id===cur?" selected":""}>${esc(g.name)}</option>`).join("")+`<option value="__new">+ New group…</option>`;
+  $("#newGW").hidden=$("#fGroup").value!=="__new";
+}
+function fillLedgers(sel){
+  const g=$("#fGroup").value;
+  const cur=sel||(EDIT&&EDIT.l)||$("#fLed").value;
+  $("#fLed").innerHTML=(g==="__new"?[]:gLedgers(g)).map(l=>`<option value="${esc(l.id)}"${l.id===cur?" selected":""}>${esc(l.name)}</option>`).join("")+`<option value="__new">+ New account…</option>`;
+  $("#newLW").hidden=!($("#fLed").value==="__new"||g==="__new");
+}
+function entryRows(){
+  const f=U.filt,q=f.q.trim().toLowerCase();let[a,b]=[-1e9,1e9];
+  if(f.scope==="period")[a,b]=range();else if(f.scope==="month")a=b=selYm();
+  return S.txns.filter(t=>{
+    const k=ymOf(t.date);if(k<a||k>b)return false;
+    const l=LED.get(t.l);if(!l)return false;
+    if(f.g&&l.g!==f.g)return false;if(f.l&&t.l!==f.l)return false;
+    if(q&&!((t.note||"")+" "+l.name+" "+GRP.get(l.g).name).toLowerCase().includes(q))return false;return true}).sort((x,y)=>y.date.localeCompare(x.date)||String(y.id).localeCompare(String(x.id)));
+}
+function entryList(){
+  const rows=entryRows(),el=$("#entryList");if(!el)return;const both=isBoth(),us=isUsd();
+  const val=t=>us?tu(t):t.amt;
+  const sum=rows.filter(t=>!t.x).reduce((s,t)=>s+(GRP.get(LED.get(t.l).g).kind==="income"?val(t):-val(t)),0);
+  const shown=rows.slice(0,400);
+  el.innerHTML=rows.length?`<div class="tw"><table><thead><tr><th>Date</th><th style="text-align:left">Account</th><th style="text-align:left">Description</th><th>Type</th><th>Amount (${esc(both?"₹":unit())})</th>${both?`<th>Amount ($)</th>`:""}<th></th></tr></thead><tbody>
+  ${shown.map(t=>{const l=LED.get(t.l),g=GRP.get(l.g),inc=g.kind==="income";return`<tr><td>${esc(fdate(t.date))}</td><td style="text-align:left" title="${esc(g.name)}">${esc(l.name)}<div class="muted" style="font-size:11.5px">${esc(g.name)}</div></td><td style="text-align:left;max-width:280px;overflow:hidden;text-overflow:ellipsis" title="${esc(t.note||"")}">${esc(t.note||"")}${t.cur==="USD"?` <span class="chip">$${esc(t.orig)}</span>`:""}${t.x?` <span class="pill e">Not counted</span>`:""}</td><td><span class="pill ${inc?"i":"e"}">${inc?"Income":"Expense"}</span></td><td class="${t.amt<0?"neg":""}">${fmt(val(t),{dash:false})}</td>${both?`<td class="${tu(t)<0?"neg":""}">${fmt(tu(t),{dash:false,c:"USD"})}</td>`:""}<td><button class="btn sm" data-edit="${esc(t.id)}">Edit</button> <button class="btn sm danger" data-del="${esc(t.id)}">Delete</button></td></tr>`}).join("")}
+  </tbody></table></div><p class="muted" style="font-size:12.5px;margin:8px 2px">${rows.length} entr${rows.length===1?"y":"ies"}${rows.length>shown.length?` (first ${shown.length} shown, narrow the filters to see the rest)`:""} · income minus expenses in this list: <b class="${cls(sum)}">${money(sum)}</b></p>`
+  :`<div class="tw"><div class="empty">No entries match. Change the period or filters, or add one above.</div></div>`;
+}
+function submitEntry(e){
+  e.preventDefault();
+  const date=$("#fDate").value;let amt=parseFloat($("#fAmt").value);
+  if(!date||!isFinite(amt)){toast("Enter a date and an amount");return}
+  const cur=$("#fCur").value,note=$("#fNote").value.trim();
+  let gid=$("#fGroup").value,lid=$("#fLed").value;
+  if(gid==="__new"){
+    const nm=$("#fNewG").value.trim();if(!nm){toast("Name the new group");return}
+    gid=uid("g");S.groups.push({id:gid,name:nm,kind:$("#fType").value});lid="__new";
+  }
+  if(lid==="__new"){
+    const nm=$("#fNewL").value.trim();if(!nm){toast("Name the new account");return}
+    lid=uid("l");S.ledgers.push({id:lid,g:gid,name:nm});
+  }
+  const t={id:EDIT?EDIT.id:uid("t"),date,l:lid,amt:cur==="USD"?Math.round(amt*S.settings.rate*100)/100:amt,note};
+  if(cur==="USD"){t.cur="USD";t.orig=amt}
+  t.usd=cur==="USD"?amt:Math.round(amt/S.settings.rate*100)/100;
+  if(EDIT&&String(EDIT.id).startsWith("s"))S.seedTouched=true;
+  if(EDIT){const i=S.txns.findIndex(x=>x.id===EDIT.id);S.txns[i]=t}else S.txns.push(t);
+  const k=ymOf(date);
+  save();reindex();
+  const wasEdit=!!EDIT;EDIT=null;
+  if(k<range()[0]||k>range()[1]){/* jump to the month of the entry so it is visible */const y=Math.floor(k/12),mo=k%12+1;U.m=mo;U.fy=mo>=fsm()?y:y-1}
+  toast(wasEdit?"Entry updated":"Entry added to "+ymName(k));
+  refresh();
+}
+let uidn=0;const uid=p=>p+Date.now().toString(36)+(uidn++).toString(36);
+
+/* ---------- balance sheet ---------- */
+const BS={
+  eq:[["share_capital","Share capital"],["reserves","Reserves and surplus"],["share_app","Share application money pending allotment"]],
+  ncl:[["dtl","Deferred tax liabilities"],["lt_prov","Long-term provisions"]],
+  cl:[["payables","Trade payables"],["other_cl","Other current liabilities"],["st_prov","Short-term provisions"]],
+  fa:[["tangible","Tangible assets"],["intangible","Intangible assets"]],
+  nca:[["investments","Non-current investments"],["dta","Deferred tax asset"],["lt_loans","Long-term loans and advances"],["other_nca","Other non-current assets"]],
+  ca:[["receivables","Trade receivables"],["cash","Cash and cash equivalents"],["deposits","Deposits"],["other_ca","Other current assets"]]
+};
+const bsKey=()=>{const s=selYm();return Math.floor(s/12)+"-"+String(s%12+1).padStart(2,"0")};
+function bsNum(o,keys){return keys.reduce((s,[k])=>s+(+o[k]||0),0)}
+const BSWHY={
+  share_capital:()=>"1,00,000 equity shares of ₹10 each, authorised, issued and fully paid up (Note 1).",
+  reserves:()=>"Profit or loss carried forward from earlier months. Closing balance = opening balance + profit or loss for the month (Note 2).",
+  payables:()=>"Money owed to vendors for services already received and not yet paid (Note 3). Listed by vendor below.",
+  other_cl:()=>"Provisions and statutory dues: audit fee and salary payable, TDS, professional tax, provident fund, bonus and gratuity payable, plus the deferred rent, deferred maintenance and vacation accrual that come from the Notional Expenses sheet (Note 4).",
+  tangible:()=>"Cost of computers, office equipment and similar assets, less depreciation to date (Depreciation statement). Net block by asset class is listed below.",
+  dta:()=>"Deferred tax asset taken as shown on the workbook’s Balance Sheet sheet. The AS 22 sheet that should support it has broken (#REF!) cells, so it could not be rebuilt here.",
+  receivables:()=>"Shown negative because Eton Solutions LP has paid in advance: dollars received are more than invoices raised. Each invoice reduces the advance and each remittance adds to it (Forex sheet).",
+  cash:()=>"Balances in the Kotak Mahindra Bank rupee and dollar accounts (Note 6).",
+  other_ca:()=>"Electricity deposit, staff and vendor advances, and prepaid expenses that will be used in later months (Note 7)."
+};
+function bsRateNow(){return S.settings.bsRate||S.settings.rate}
+function bsU(key,k,inr){const o=S.bsusd&&S.bsusd[key];return o&&o[k]!==undefined?o[k]:inr/bsRateNow()}
+function bsDetail(key,k){
+  const why=BSWHY[k]?BSWHY[k]():"";let items=(S.bsn&&S.bsn[key]&&S.bsn[key][k])||null;
+  if(k==="tangible"&&S.dep&&S.dep[key])items=S.dep[key].filter(d=>d.net).map(d=>({n:d.n+" (net block)",inr:d.net,usd:d.net/bsRateNow()}));
+  if(k==="reserves"&&S.bsroll&&S.bsroll[key]){const r=S.bsroll[key];items=[{n:"Opening balance, start of month",inr:r.open,usd:r.openUsd},{n:"Add: profit / (loss) for the month",inr:r.profit,usd:r.profitUsd},{n:"Closing balance",inr:r.close,usd:r.closeUsd}]}
+  if(!why&&!items)return"";
+  const both=isBoth(),us=isUsd();
+  const tbl=items?`<div class="tw"><table><thead><tr><th>Item</th>${both||!us?`<th>₹</th>`:""}${both||us?`<th>$</th>`:""}</tr></thead><tbody>${items.map(i=>`<tr><td>${esc(i.n)}</td>${both||!us?`<td class="${i.inr<0?"neg":""}">${fmt(i.inr,{c:"INR",dash:false})}</td>`:""}${both||us?`<td class="${i.usd<0?"neg":""}">${fmt(i.usd,{c:"USD",dash:false})}</td>`:""}</tr>`).join("")}</tbody></table></div>`:"";
+  return`<details class="bsd"><summary>How and why</summary><div class="bd">${esc(why)}${tbl}</div></details>`;
+}
+function vBS(m){
+  const key=bsKey(),snap=S.balance[key],s=selYm(),y=Math.floor(s/12),mo=s%12+1,last=new Date(y,mo,0).getDate();
+  const asOn=`${last} ${MON[mo-1]} ${y}`,both=isBoth(),us=isUsd();
+  if(!snap){
+    const prev=Object.keys(S.balance).filter(k=>k<key).sort().pop();
+    m.innerHTML=`<div class="card"><h3>Balance sheet as on ${esc(asOn)}</h3><div class="empty">No balance sheet saved for this month.<br><br>
+    ${prev?`<button class="btn pri" data-act="bsCopy" data-from="${prev}">Start from ${esc(MON[+prev.slice(5)-1]+" "+prev.slice(0,4))}</button> `:""}<button class="btn" data-act="bsBlank">Start blank</button></div></div>`;return;
+  }
+  const row=([k,l])=>{
+    const inr=+snap[k]||0,usd=bsU(key,k,inr);
+    const inp=`<input class="inp" inputmode="decimal" data-bs="${k}" value="${snap[k]?esc(snap[k]):""}" placeholder="0" aria-label="${esc(l)} in rupees">`;
+    const usdTxt=`<span class="usd ${cls(usd)}">${fmt(usd,{c:"USD",dash:false})}</span>`;
+    return`<div class="bsline"><div class="bsrow${both?" d":""}"><span>${esc(l)}</span>${us?usdTxt:inp}${both?usdTxt:""}</div>${bsDetail(key,k)}</div>`};
+  const sum=(keys,f)=>keys.reduce((t,[k])=>t+f(k),0);
+  const I=k=>+snap[k]||0,Uu=k=>bsU(key,k,+snap[k]||0);
+  const eq=sum(BS.eq,I),ncl=sum(BS.ncl,I),cl=sum(BS.cl,I),L=eq+ncl+cl;
+  const fa=sum(BS.fa,I),nca=sum(BS.nca,I),ca=sum(BS.ca,I),A=fa+nca+ca,diff=A-L;
+  const eqU=sum(BS.eq,Uu),nclU=sum(BS.ncl,Uu),clU=sum(BS.cl,Uu),LU=eqU+nclU+clU,faU=sum(BS.fa,Uu),ncaU=sum(BS.nca,Uu),caU=sum(BS.ca,Uu),AU=faU+ncaU+caU;
+  const tr=(l,v,vu)=>`<div class="bsrow t${both?" d":""}"><span>${l}</span>${us?`<span class="num ${cls(vu)}">${fmt(vu,{c:"USD",dash:false})}</span>`:`<span class="num ${cls(v)}">${fmt(v,{c:"INR",dash:false})}</span>`}${both?`<span class="num ${cls(vu)}" style="text-align:right;padding-right:11px">${fmt(vu,{c:"USD",dash:false})}</span>`:""}</div>`;
+  const big=(l,v,vu)=>`<div class="bsrow t${both?" d":""}" style="border-bottom:0;font-size:15px"><span>${l}</span>${us?`<span class="num">${fmt(vu,{c:"USD",dash:false})}</span>`:`<span class="num">${fmt(v,{c:"INR",dash:false})}</span>`}${both?`<span class="num" style="text-align:right;padding-right:11px">${fmt(vu,{c:"USD",dash:false})}</span>`:""}</div>`;
+  m.innerHTML=`<p class="plabel">Balance sheet as on <b>${esc(asOn)}</b> · ${us?"dollar view, switch to ₹ or ₹ + $ to edit amounts":"type rupee amounts, totals update on their own"} · shown in <span class="chip">${esc(unit())}</span> · dollars at ₹${esc(bsRateNow())} per $1 unless the workbook gave its own figure</p>
+  <div class="cols2">
+   <div class="card"><h3>Equity and liabilities</h3>
+     <div class="sec" style="margin-top:0">Shareholders’ funds</div>${BS.eq.map(row).join("")}${tr("Total shareholders’ funds",eq,eqU)}
+     <div class="sec">Non-current liabilities</div>${BS.ncl.map(row).join("")}${tr("Total non-current",ncl,nclU)}
+     <div class="sec">Current liabilities</div>${BS.cl.map(row).join("")}${tr("Total current",cl,clU)}
+     ${big("Total equity and liabilities",L,LU)}
+   </div>
+   <div class="card"><h3>Assets</h3>
+     <div class="sec" style="margin-top:0">Fixed assets</div>${BS.fa.map(row).join("")}${tr("Total fixed assets",fa,faU)}
+     <div class="sec">Other non-current assets</div>${BS.nca.map(row).join("")}${tr("Total non-current",nca,ncaU)}
+     <div class="sec">Current assets</div>${BS.ca.map(row).join("")}${tr("Total current",ca,caU)}
+     ${big("Total assets",A,AU)}
+   </div>
+  </div>
+  <p style="margin-top:12px" class="${Math.abs(diff)<1?"pos":"neg"}"><b>${Math.abs(diff)<1?"Balanced.":"Not balanced."}</b> <span class="muted">Assets minus equity and liabilities: ${money(diff,"INR")}</span></p>
+  <p><button class="btn sm danger" data-act="bsDelete">Remove this month’s balance sheet</button></p>`;
+}
+
+/* ---------- settings ---------- */
+function vSettings(m){
+  const st=S.settings;
+  m.innerHTML=`
+  <div class="cols2">
+   <div class="card"><h3>Year and money</h3>
+    <div class="form" style="grid-template-columns:1fr">
+     <label>Year runs from<select class="sel" id="sFy"><option value="4"${st.fyStart===4?" selected":""}>April to March (financial year, 2026-27)</option><option value="1"${st.fyStart===1?" selected":""}>January to December (calendar year)</option></select></label>
+     <label>Dollar rate (₹ per $1)<input class="inp" id="sRate" type="number" step="0.0001" min="0" value="${esc(st.rate)}"></label>
+     <label>Balance sheet dollar rate (₹ per $1)<input class="inp" id="sBsRate" type="number" step="0.0001" min="0" value="${esc(st.bsRate||st.rate)}"></label>
+     <label>Rupee display<select class="sel" id="sScale"><option value="full"${st.scale==="full"?" selected":""}>Full rupees (12,34,567)</option><option value="lakh"${st.scale==="lakh"?" selected":""}>Lakhs</option><option value="crore"${st.scale==="crore"?" selected":""}>Crores</option></select></label>
+    </div>
+   </div>
+   <div class="card"><h3>Back up and restore</h3>
+    <p class="muted" style="margin-top:0">Your data is kept in this browser. Download a backup now and then, especially before clearing browser data.</p>
+    <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="expJson">Download backup (.json)</button><button class="btn" data-act="expCsv">Download entries (.csv)</button></p>
+    <label class="muted" style="font-size:12px">Restore from a backup file<br><input type="file" id="impFile" accept=".json,application/json" style="margin-top:4px"></label>
+    <div id="expBox"></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+    <p style="display:flex;gap:8px;flex-wrap:wrap;margin:0"><button class="btn danger" data-act="reset">Reload the November 2026 workbook data</button><button class="btn danger" data-act="wipe">Clear everything</button></p>
+   </div>
+  </div>
+  <div class="sec">Groups and accounts</div>
+  <div class="card" style="margin-bottom:12px"><form class="form" id="newGroupForm"><label>New group name<input class="inp" id="ngName" maxlength="60" required></label><label>Type<select class="sel" id="ngKind"><option value="expense">Expense</option><option value="income">Income</option></select></label><div><button class="btn pri" type="submit">Add group</button></div></form></div>
+  ${S.groups.map(g=>{const ls=gLedgers(g.id);return`<details class="acct"><summary><span>${esc(g.name)}</span><span class="pill ${g.kind==="income"?"i":"e"}">${g.kind==="income"?"Income":"Expense"}</span><span class="muted" style="font-weight:400">${ls.length} account${ls.length===1?"":"s"}</span></summary><div class="in">
+   <div class="lrow"><input class="inp" data-rg="${esc(g.id)}" value="${esc(g.name)}" aria-label="Group name"><span class="muted" style="font-size:12px">rename</span><button class="btn sm danger" data-delg="${esc(g.id)}"${ls.length?" disabled title=\"Remove its accounts first\"":""}>Delete</button></div>
+   ${ls.map(l=>{const n=S.txns.filter(t=>t.l===l.id).length;return`<div class="lrow"><input class="inp" data-rl="${esc(l.id)}" value="${esc(l.name)}" aria-label="Account name"><span class="muted" style="font-size:12px">${n} entr${n===1?"y":"ies"}</span><button class="btn sm danger" data-dell="${esc(l.id)}"${n?" disabled title=\"Delete its entries first\"":""}>Delete</button></div>`}).join("")}
+   <form class="lrow" data-addl="${esc(g.id)}"><input class="inp" placeholder="New account in ${esc(g.name)}" maxlength="80" required><span></span><button class="btn sm pri" type="submit">Add</button></form>
+  </div></details>`}).join("")}`;
+}
+
+/* ---------- revenue & mark-up ---------- */
+function mkKey(v){return Math.floor(v/12)+"-"+String(v%12+1).padStart(2,"0")}
+function mkParams(v){
+  const k=mkKey(v);if(S.markup&&S.markup[k])return S.markup[k];
+  const ks=Object.keys(S.markup||{}).filter(x=>x<k).sort();
+  const p=ks.length?S.markup[ks[ks.length-1]]:{cap:55,hc:37,mu:17,rate:S.settings.rate};
+  const y=Math.floor(v/12),mo=v%12+1;
+  return{cap:p.cap,hc:p.hc,prior:0,adj:0,mu:p.mu,rate:p.rate,date:y+"-"+String(mo).padStart(2,"0")+"-"+String(new Date(y,mo,0).getDate()).padStart(2,"0")};
+}
+function mkCalc(v){
+  const p=mkParams(v),f=p.cap?p.hc/p.cap:0,g=id=>gsum(id,v,v,false);
+  const admin=g("administrative-overhead"),comm=g("communication-overhead"),fin=g("financial-overhead"),emp=g("employees-overhead"),prior=+p.prior||0;
+  const cost=(admin+comm+fin+prior)*f+emp,adjEff=(+p.adj||0)*f,net=cost+adjEff,mu=net*((+p.mu||0)/100),inv=net+mu;
+  const usd=p.rate?Math.round(inv/p.rate):0;
+  const booked=lsum("revenue/revenue-from-operations",v,v,false),bookedU=lsum("revenue/revenue-from-operations",v,v,true);
+  return{p,f,admin,comm,fin,emp,prior,cost,adjEff,net,mu,inv,usd,booked,bookedU,diff:booked-inv};
+}
+function vIncome(m){
+  const v=selYm();U.mkMonth=v;
+  const c=mkCalc(v),p=c.p,key=mkKey(v),both=isBoth(),us=isUsd();
+  const pct=x=>(x*100).toFixed(1).replace(/\.0$/,"")+"%";
+  const I=x=>fmt(x,{c:"INR",dash:false}),D=x=>fmt(x,{c:"USD",dash:false});
+  const rate=p.rate||0;
+  const line=(label,books,share,charged,cls_)=>`<tr class="${cls_||""}"><td>${label}</td><td>${books===null?"":I(books)}</td><td>${share===null?"":share}</td><td>${I(charged)}</td><td>${rate?D(charged/rate):""}</td></tr>`;
+  const build=`<div class="tw"><table><thead><tr><th>Step</th><th>In the books ₹</th><th>Share charged</th><th>Charged to Eton ₹</th><th>Charged to Eton $</th></tr></thead><tbody>
+    ${line("Administrative overhead",c.admin,pct(c.f),c.admin*c.f)}
+    ${line("Communication overhead",c.comm,pct(c.f),c.comm*c.f)}
+    ${line("Financial overhead (bank charges)",c.fin,pct(c.f),c.fin*c.f)}
+    ${c.prior?line("Previous-year expenses",c.prior,pct(c.f),c.prior*c.f):""}
+    ${line("Employees overhead",c.emp,"100%",c.emp)}
+    ${line("Total cost",null,null,c.cost,"tot")}
+    ${line("Add / (less): deferred rent, maintenance and leave encashment",p.adj||0,pct(c.f),c.adjEff)}
+    ${line("Net cost",null,null,c.net,"tot")}
+    ${line("Add: mark-up "+(+p.mu||0)+"%",null,null,c.mu)}
+    ${line("Invoice to be raised",null,null,c.inv,"key")}
+  </tbody></table></div>`;
+  const hasCost=c.cost>0||c.booked!==0;
+  const result=`<div class="kpis" style="margin-top:12px">
+    <div class="kpi"><div class="l">Invoice worked out</div><div class="v">${money(c.inv,"INR")}</div><span class="d">${rate?"$"+c.usd.toLocaleString("en-US")+" at ₹"+rate+" per $1 on "+esc(fdate(p.date)):"enter the rate below"}</span></div>
+    <div class="kpi"><div class="l">Revenue booked in the P&amp;L</div><div class="v">${money(c.booked,"INR")}</div><span class="d">${money(c.bookedU,"USD")} as per the workbook</span></div>
+    <div class="kpi"><div class="l">Difference</div><div class="v ${Math.abs(c.diff)<1?"pos":"neg"}">${Math.abs(c.diff)<1?"Matches":money(c.diff,"INR")}</div><span class="d">${Math.abs(c.diff)<1?"booked revenue equals the invoice":"worked-out invoice minus booked revenue"}</span></div></div>`;
+  const fld=(id,l,val,step)=>`<label>${l}<input class="inp" type="number" step="${step||"any"}" data-mk="${id}" value="${esc(val)}"></label>`;
+  const params=`<form class="form" onsubmit="return false"><label>Invoice date<input class="inp" type="date" data-mk="date" value="${esc(p.date)}"></label>
+    ${fld("hc","Head count this month",p.hc)}${fld("cap","Capacity (seats)",p.cap)}${fld("mu","Mark-up %",p.mu)}${fld("rate","₹ per $1 on invoice date",p.rate,"0.0001")}
+    ${fld("adj","Deferred adjustment ₹ (add / less)",p.adj)}${fld("prior","Previous-year expenses ₹",p.prior)}</form>
+    <p class="muted" style="margin:8px 0 0;font-size:12.5px">These settings are saved for ${esc(ymName(v))}. A month you have not set up starts from the nearest earlier month.</p>`;
+  const inv=S.invoice&&S.invoice[key];
+  const invCard=inv?`<div class="card"><h3>The invoice for ${esc(ymName(v))}</h3><dl class="ex" style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px 12px;margin:0;font-size:13.5px">
+    <dt class="muted">Invoice no.</dt><dd style="margin:0">${esc(inv.no)}</dd><dt class="muted">Date</dt><dd style="margin:0">${esc(fdate(inv.date))}</dd>
+    <dt class="muted">Billed to</dt><dd style="margin:0">${esc(inv.to)}</dd><dt class="muted">For</dt><dd style="margin:0">${esc(inv.desc)} for the month of ${esc(ymName(v))}</dd>
+    <dt class="muted">Amount</dt><dd style="margin:0">$${inv.usd.toLocaleString("en-US")} (${money(c.booked,"INR")} booked)</dd><dt class="muted">Tax</dt><dd style="margin:0">${esc(inv.gst)}</dd></dl></div>`:
+    `<div class="card"><h3>The invoice for ${esc(ymName(v))}</h3><p class="muted" style="margin:0">Billed to Eton Solutions L.P. for operations and software development fees, dated ${esc(fdate(p.date))}. The workbook has the full invoice page only for November 2026.</p></div>`;
+  const fx=S.forex&&S.forex[key];
+  const fxCard=fx?`<div class="card"><h3>How the dollars came in, ${esc(ymName(v))}</h3>
+    <div class="tw"><table><thead><tr><th>What happened</th><th>$</th><th>₹</th><th>Rate</th></tr></thead><tbody>${fx.map(r=>`<tr><td>${esc(r.n.replace("Remmitence","Remittance").replace("Invioce","Invoice"))}</td><td class="${r.usd<0?"neg":""}">${r.n==="INR"?"":D(r.usd)}</td><td class="${r.inr<0?"neg":""}">${r.n==="INR"?D(r.usd):I(r.inr)}</td><td>${esc(r.rate)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="muted" style="margin:8px 0 0;font-size:13px">Eton pays in US dollars into the dollar account. Each invoice uses up part of that balance. At month end the dollars are valued at the closing rate; the difference from what they were worth when received is the exchange gain or loss, and it is kept out of the invoice cost base.</p></div>`:"";
+  // month by month table
+  const ms=monthsOfFY();
+  const rows=ms.map(x=>({x,c:mkCalc(x)})).filter(r=>r.c.cost>0||r.c.booked!==0);
+  const tbl=`<div class="tw sticky1"><table><thead><tr><th>Month</th><th>Head count</th><th>Total cost ₹</th><th>Deferred adj. ₹</th><th>Net cost ₹</th><th>Mark-up ₹</th><th>Invoice ₹</th><th>₹ per $1</th><th>Invoice $</th><th>Booked ₹</th><th>Booked $</th><th>Difference ₹</th></tr></thead><tbody>
+    ${rows.length?rows.map(({x,c:q})=>`<tr><td>${esc(ymName(x))}</td><td>${q.p.hc} of ${q.p.cap}</td><td>${I(q.cost)}</td><td>${I(q.adjEff)}</td><td>${I(q.net)}</td><td>${I(q.mu)}</td><td>${I(q.inv)}</td><td>${q.p.rate||""}</td><td>${q.usd.toLocaleString("en-US")}</td><td>${I(q.booked)}</td><td>${D(q.bookedU)}</td><td class="${Math.abs(q.diff)<1?"pos":"neg"}">${Math.abs(q.diff)<1?"–":I(q.diff)}</td></tr>`).join(""):`<tr><td colspan="12" class="empty">No costs or revenue in this year yet.</td></tr>`}
+  </tbody></table></div>`;
+  const nt=S.notional&&U.fy===2026&&fsm()===4?`<div class="card"><h3>Deferred rent, maintenance and vacation accrual, FY 2026-27</h3><div class="tw"><table><thead><tr><th>Item</th><th>Opening ₹</th>${["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov"].map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${S.notional.map(r=>`<tr><td>${esc(r.n)}</td><td>${I(r.open)}</td>${r.m.map(z=>`<td class="${z<0?"neg":""}">${fmt(z,{c:"INR"})}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <p class="muted" style="margin:8px 0 0;font-size:13px">These come from the Notional Expenses sheet. Rent, maintenance and leave are not spent evenly each month, so each month’s movement is added or taken off the cost before the mark-up. The total of the three, with its sign turned over, is the “deferred adjustment” used above.</p></div>`:"";
+  m.innerHTML=`<p class="plabel">How the income is worked out for <b>${esc(ymName(v))}</b> · amounts in ₹ with the dollar equivalent at the invoice-date rate</p>
+  <div class="card" style="margin-bottom:12px"><h3>Why, how and when the income comes</h3>
+    <ul class="steps">
+      <li><b>Why</b>The company runs operations and software development for Eton Solutions L.P. in the United States. It recovers its costs and earns a ${esc(+p.mu||0)}% mark-up.</li>
+      <li><b>How</b>Month-end costs are added up. Shared costs are charged at head count ÷ capacity, employee costs in full. Deferred adjustments are added or taken off, then the mark-up.</li>
+      <li><b>When</b>One invoice on the last day of every month, in US dollars at that day’s rate, GST exempt as an export of services.</li>
+      <li><b>Not included</b>Exchange gain or loss and depreciation are not part of the cost base. They sit in the P&amp;L but are not invoiced.</li>
+    </ul></div>
+  <div class="card" style="margin-bottom:12px"><h3>Build-up of the invoice</h3>${hasCost?build:`<div class="empty">No costs recorded for ${esc(ymName(v))}.</div>`}${hasCost?result:""}</div>
+  <div class="grid2"><div class="card"><h3>Settings for this month</h3>${params}</div>${invCard}</div>
+  ${fxCard?`<div style="margin-bottom:12px">${fxCard}</div>`:""}
+  <div class="sec">Month by month, ${fsm()===1?"year":"FY"} ${esc(fyLabel(U.fy))}</div>${tbl}
+  <div style="height:12px"></div>${nt}
+  <div class="card" style="margin-top:12px"><h3>Other income</h3><p class="muted" style="margin:0">The workbook records ₹77,752 of other income in July 2026 and the same amount taken back in August 2026, so the year shows nil. It gives no description, so nothing more can be said about where it came from.</p></div>`;
+}
+
+/* ---------- why, how, when ---------- */
+const GINFO={
+  "revenue":{why:"The company’s operating income. It recovers its running costs from Eton Solutions L.P. (USA) and earns a 17% mark-up.",how:"Month-end costs are allocated, deferred adjustments added, 17% added, and one invoice raised in US dollars. See the Revenue & mark-up tab for each step.",when:"Invoice dated the last day of every month. The dollars arrive as remittances during the month."},
+  "other-income":{why:"Income that is not the monthly service fee.",how:"The workbook shows ₹77,752 booked in July 2026 and taken back in August 2026. It gives no description.",when:"July and August 2026 only."},
+  "administrative-overhead":{why:"Day-to-day running costs of the office and business.",how:"Booked from vendor bills and payments, one monthly total per account. Charged on to Eton at head count ÷ capacity (37 of 55 in November 2026) and so recovered in the invoice with the mark-up.",when:"As bills arrive. The books keep one total per account per month, shown here at month end."},
+  "communication-overhead":{why:"Internet and telephone costs of the office.",how:"Booked from the provider’s bills. Charged on to Eton at head count ÷ capacity and recovered in the invoice with the mark-up.",when:"Monthly."},
+  "employees-overhead":{why:"Pay, benefits and provisions for the team.",how:"Payroll, employer contributions and provisions. Charged on to Eton in full, because capacity equals head count for this group, and recovered in the invoice with the mark-up.",when:"Monthly, with the payroll run and month-end provisions."},
+  "financial-overhead":{why:"Bank charges.",how:"Taken from the bank statements. Charged on at head count ÷ capacity.",when:"As the bank debits them."},
+  "other-expenses":{why:"Small items that fit no other account.",how:"₹3,000 appears in the Sch of P&L for May 2026, but the P&L sheet shows no Other Expenses. It is left out of the totals so net profit matches the P&L.",when:"May 2026."},
+  "forex-currency":{why:"Gain or loss from the difference in exchange rates between when dollars are received, held and invoiced.",how:"Worked out on the Forex and Currency Exchange sheets. It is in the P&L but not in the invoice cost base (note on the Mark-up sheet).",when:"At month end, when the dollar balance is valued at the closing rate."},
+  "depreciation":{why:"Spreads the cost of computers, equipment and fittings over their useful life.",how:"Worked out in the Depreciation statement for each asset class. It reduces profit but is not in the invoice cost base.",when:"Every month."}
+};
+const ACC={
+  "revenue-from-operations":["Monthly fee billed to Eton Solutions L.P. for operations and software development.","Equals the invoice worked out on the Revenue & mark-up tab."],
+  "other-income":["Income outside the monthly fee.",""],
+  "audit-fees":["Fee for the audit of the accounts.","Any unpaid part sits in “Audit Fees payable” on the balance sheet (₹1,20,000 at 30 Nov 2026)."],
+  "advertising-and-marketing":["Promotion and marketing spend.",""],
+  "business-meals":["Meals for business purposes.",""],
+  "construction-services":["Office construction and fit-out work.",""],
+  "courier-charges":["Courier and postage.",""],
+  "electricity-charges":["Electricity for the office.","An electricity deposit of ₹1,06,360 is held as an asset on the balance sheet."],
+  "event-expenses":["Cost of company events.",""],
+  "facility-management-expense":["Cost of managing the office facilities.",""],
+  "housekeeping-charges":["Cleaning and housekeeping.",""],
+  "it-support-services":["IT support and technology services bought from vendors.",""],
+  "ifsc-renewal-charges":["Yearly renewal fee for the IFSC unit.",""],
+  "isin-procession-annual-maintenance-charges":["ISIN processing and yearly maintenance charges.",""],
+  "license-registration-fees":["Licence and registration fees.",""],
+  "maintenance-charges-savvy":["Monthly building maintenance charge for the Savvy premises.","The Notional Expenses sheet tracks a deferred-maintenance balance for it (₹1,81,672 at 30 Nov 2026). Savvy Realty Creators LLP is owed ₹5,39,148 in trade payables."],
+  "membership-subscription-expenses":["Memberships and subscriptions.",""],
+  "office-expenses":["Small office purchases.",""],
+  "printing-stationery":["Printing and stationery.",""],
+  "professional-fees":["Fees to outside professionals.","Prepaid professional fees of ₹46,930.70 are carried as an asset."],
+  "professional-tax-employer":["Professional tax paid by the employer.","₹7,400 is payable at 30 Nov 2026."],
+  "rent-coffee-machine":["Monthly rent of the coffee machine.",""],
+  "rate-taxes-including-ineligible-itc":["Rates and taxes, including GST credit that cannot be claimed.",""],
+  "rent-savvy":["Monthly rent of the Savvy office premises.","Rent is smoothed through “Deferred Rent” on the Notional Expenses sheet, held as a liability of ₹25,76,576.50 at 30 Nov 2026."],
+  "repairs-maintenance":["Repairs and upkeep.",""],
+  "retainership-fees":["Fixed monthly fees to retained consultants.",""],
+  "sez-service-charges":["Service charges of the special economic zone.",""],
+  "service-charges":["Miscellaneous service charges.",""],
+  "software-renewal-charges":["Renewal of software licences.","Prepaid software charges of ₹45,800.62 are carried as an asset."],
+  "software-subscription-fees":["Software subscriptions.",""],
+  "write-off":["Small balances written off.",""],
+  "water-charges":["Water supply for the office.",""],
+  "internet":["Internet service for the office.","Prepaid internet of ₹1,29,142.73 is carried as an asset."],
+  "telephone-charges":["Telephone charges.",""],
+  "airfare-charges":["Air tickets for staff travel.",""],
+  "bonus":["Bonus for staff, provided every month.","Bonus payable on the balance sheet: ₹17,86,712 at 30 Nov 2026."],
+  "employer-contribution-to-pf":["Employer’s share of provident fund.","Provident fund payable: ₹4,97,380 at 30 Nov 2026."],
+  "gratuity":["Gratuity provision for staff.","Gratuity payable: ₹9,34,822 at 30 Nov 2026. April 2026 is negative because the provision was reduced."],
+  "hotel-accomodation-expenses":["Hotel stays for staff travel.",""],
+  "insurance-premium-employees":["Insurance premiums for employees.","Prepaid insurance of ₹40,089.02 is carried as an asset."],
+  "labour-welfare-fund-expense-a-c":["Labour welfare fund contribution.",""],
+  "leave-enchashment-vacation-accrual":["Provision for leave and vacation not yet taken.","Provision for vacation accrual: ₹7,37,687 at 30 Nov 2026. April 2026 is negative because the provision was reduced. The Notional Expenses sheet tracks it."],
+  "perdiem-expenses":["Daily allowance for staff on duty away from base.",""],
+  "salaries-wages":["Monthly salaries and wages.","The largest single cost."],
+  "staff-welfare":["Staff welfare costs.",""],
+  "training-fees":["Training for staff.",""],
+  "travelling-expenses-staff":["Local travel for staff.",""],
+  "bank-charges":["Charges debited by the bank.",""],
+  "other-expenses":["Items that fit no other account.","Not counted; see the group note."],
+  "exchange-gain-or-loss-vendors":["Exchange difference on payments to vendors.",""],
+  "foreign-exchange-loss-gain":["Gain or loss on the dollar balance held for Eton.","November 2026: a gain of ₹4,69,849 on the dollar balance (Forex sheet). A bracket here means a gain."],
+  "currency-fluctuation-loss-gain":["Gain or loss from currency movement on dollar receipts.",""],
+  "depreciation":["Depreciation of assets.","November 2026 charge ₹2,25,932.72. Net block of ₹31,25,000.81 at 30 Nov 2026 (Depreciation statement)."]
+};
+function vExplain(m){
+  const[a,b]=range(),both=isBoth(),us=isUsd();
+  const amt=(i,u)=>both?`${fmt(i,{c:"INR",dash:false})} · $${fmt(u,{c:"USD",dash:false})}`:fmt(us?u:i,{dash:false});
+  const T=totals(a,b,false),TU=totals(a,b,true);
+  let body="";
+  const grp=S.groups.filter(g=>gLedgers(g.id).some(l=>Math.abs(lsum(l.id,a,b,false))>.004||Math.abs(lsum(l.id,a,b,true))>.004));
+  for(const g of grp){
+    const gi=GINFO[g.id]||{why:"Added by you.",how:"Entered through the Entries tab.",when:"On the dates you entered."};
+    const gI=gsum(g.id,a,b,false),gU=gsum(g.id,a,b,true);
+    const base=g.kind==="income"?T.inc:T.spend,share=base?gI/base*100:0;
+    const ls=gLedgers(g.id).filter(l=>Math.abs(lsum(l.id,a,b,false))>.004||Math.abs(lsum(l.id,a,b,true))>.004);
+    body+=`<details class="acct" ${U.open["x"+g.id]?"open":""} data-xg="${esc(g.id)}"><summary><span>${esc(g.name)}</span><span class="pill ${g.kind==="income"?"i":"e"}">${g.kind==="income"?"Income":"Expense"}</span><span class="spacer"></span><span class="num">${amt(gI,gU)}</span></summary><div class="in ex">
+      <dl><dt>Why</dt><dd>${esc(gi.why)}</dd><dt>How</dt><dd>${esc(gi.how)}</dd><dt>When</dt><dd>${esc(gi.when)}</dd></dl>
+      ${ls.map(l=>{
+        const slug=l.id.split("/")[1]||"",inf=ACC[slug]||["",""],iI=lsum(l.id,a,b,false),iU=lsum(l.id,a,b,true);
+        const mm=AGG.get(l.id),months=mm?[...mm.entries()].filter(([k])=>k>=a&&k<=b&&Math.abs(mm.get(k))>.004).sort((x,y)=>x[0]-y[0]).slice(0,24):[];
+        const mu=AGGU.get(l.id)||new Map();
+        const n=S.txns.filter(t=>t.l===l.id&&!t.x&&!String(t.id).startsWith("s")&&ymOf(t.date)>=a&&ymOf(t.date)<=b).length;
+        return`<div class="item"><div class="hd"><b>${esc(l.name)}</b><span class="num ${iI<0?"neg":""}">${amt(iI,iU)}</span></div>
+        <dl>${inf[0]?`<dt>What it is</dt><dd>${esc(inf[0])}</dd>`:""}<dt>Share</dt><dd>${(base?iI/base*100:0).toFixed(1)}% of ${g.kind==="income"?"total income":"total expenses"} in this period</dd>
+        <dt>When</dt><dd>${months.map(([k])=>`<span class="mchip">${ymShort(k)}: ${amt(mm.get(k),mu.get(k)||0)}</span>`).join("")||"–"}${n?` <span class="muted">· ${n} entr${n===1?"y":"ies"} added by you</span>`:""}</dd>
+        ${inf[1]?`<dt>Linked to</dt><dd>${esc(inf[1])}</dd>`:""}</dl></div>`}).join("")}
+    </div></details>`;
+  }
+  m.innerHTML=`<p class="plabel">Every income and expense account for <b>${esc(periodLabel())}</b> · amounts in <span class="chip">${esc(unit())}</span> · the workbook keeps one total per account per month, so dates shown are month ends</p>
+  <div class="card" style="margin-bottom:12px"><h3>How the money moves</h3><ul class="steps">
+    <li><b>1. Costs are paid</b>Rent, salaries, IT, software and other bills are paid in rupees and booked as expenses.</li>
+    <li><b>2. Month-end statement</b>Overheads are added up. Shared ones are charged at head count ÷ capacity, employee costs in full.</li>
+    <li><b>3. Invoice</b>Deferred adjustments are applied and 17% is added. One dollar invoice goes to Eton Solutions L.P. on the last day of the month.</li>
+    <li><b>4. Dollars arrive</b>Eton’s dollar payments land in the Kotak dollar account, and are moved to rupees when needed.</li>
+    <li><b>5. Gain or loss</b>Rate differences become exchange gain or loss. They are in the P&amp;L, not in the invoice.</li></ul></div>
+  <div class="kpis"><div class="kpi"><div class="l">Total income</div><div class="v">${money(T.inc,"INR")}</div>${both||us?`<div class="d num" style="font-size:15px">${money(TU.inc,"USD")}</div>`:""}</div>
+  <div class="kpi"><div class="l">Total expenses</div><div class="v">${money(T.spend,"INR")}</div>${both||us?`<div class="d num" style="font-size:15px">${money(TU.spend,"USD")}</div>`:""}</div>
+  <div class="kpi"><div class="l">Net profit (P&amp;L)</div><div class="v ${cls(T.net)}">${money(T.net,"INR")}</div>${both||us?`<div class="d num ${cls(TU.net)}" style="font-size:15px">${money(TU.net,"USD")}</div>`:""}</div></div>
+  ${body||`<div class="card"><div class="empty">Nothing recorded for this period.</div></div>`}`;
+  document.querySelectorAll("[data-xg]").forEach(d=>d.addEventListener("toggle",()=>{U.open["x"+d.dataset.xg]=d.open;saveU()}));
+}
+
+/* ---------- export / import ---------- */
+async function offer(filename,data,type){
+  let dl=null;try{dl=await claude.use("downloads")}catch(e){}
+  if(dl){try{await dl.save({filename,data:new Blob([data],{type})});return}catch(e){if(e&&e.code==="declined")return}}
+  $("#expBox").innerHTML=`<label class="muted" style="font-size:12px;display:block;margin-top:10px">Copy this text and save it as ${esc(filename)}<textarea class="inp" readonly id="expTa">${esc(data)}</textarea></label>`;
+  const ta=$("#expTa");if(ta){ta.focus();ta.select()}
+}
+function csv(){
+  const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+  const rows=[["Date","Type","Group","Account","Description","Amount INR"]];
+  [...S.txns].sort((a,b)=>a.date.localeCompare(b.date)).forEach(t=>{const l=LED.get(t.l);if(!l)return;const g=GRP.get(l.g);rows.push([t.date,g.kind,g.name,l.name,t.note||"",t.amt])});
+  return rows.map(r=>r.map(q).join(",")).join("\n");
+}
+function importData(txt){
+  try{const o=JSON.parse(txt);if(!o||!Array.isArray(o.txns)||!Array.isArray(o.groups)||!Array.isArray(o.ledgers))throw 0;
+    S=o;S.balance=S.balance||{};S.settings=Object.assign({fyStart:4,cur:"INR",rate:93.55,scale:"full"},S.settings||{});save();reindex();toast("Backup restored");shell()}
+  catch(e){toast("That file is not a valid backup")}
+}
+let confirmKey=null,confirmT=0;
+function twoStep(key,btn,label){
+  if(confirmKey===key&&Date.now()-confirmT<4000){confirmKey=null;return true}
+  confirmKey=key;confirmT=Date.now();const old=btn.textContent;btn.textContent=label||"Click again to confirm";
+  setTimeout(()=>{if(btn.isConnected)btn.textContent=old},4000);return false;
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-mode],[data-cur],[data-tab],[data-scope],[data-toggle],[data-lm],[data-edit],[data-del],[data-act],[data-delg],[data-dell]");if(!t)return;
+  const d=t.dataset;
+  if(d.mode){U.mode=d.mode;return refresh()}
+  if(d.cur){S.settings.cur=d.cur;save();document.querySelectorAll("[data-cur]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.cur===d.cur)));return view()}
+  if(d.tab){U.tab=d.tab;return refresh()}
+  if(d.scope){U.filt.scope=d.scope;saveU();return view()}
+  if(d.toggle){const k=d.toggle,cur=k.startsWith("s")&&k.length>1&&GRP.has(k.slice(1))?U.open[k]!==false:!!U.open[k];U.open[k]=!cur;saveU();return view()}
+  if(d.lm){const[l,mo]=d.lm.split("|");const v=+mo;U.m=v%12+1;U.filt={q:"",g:"",l:l,scope:"month"};U.tab="entries";EDIT=null;return refresh()}
+  if(d.edit){const x=S.txns.find(z=>z.id===d.edit);if(x){EDIT=x;U.tab="entries";refresh();window.scrollTo({top:0,behavior:"smooth"})}return}
+  if(d.del){if(twoStep("del"+d.del,t,"Sure?")){if(String(d.del).startsWith("s"))S.seedTouched=true;S.txns=S.txns.filter(z=>z.id!==d.del);save();reindex();toast("Entry deleted");entryList()}return}
+  switch(d.act){
+    case"prev":shiftMonth(-1);return refresh();
+    case"next":shiftMonth(1);return refresh();
+    case"add":EDIT=null;U.tab="entries";refresh();setTimeout(()=>{const f=$("#fAmt");if(f){f.scrollIntoView({block:"center"});f.focus()}},30);return;
+    case"cancelEdit":EDIT=null;return view();
+    case"bsBlank":S.balance[bsKey()]={};save();return view();
+    case"bsCopy":S.balance[bsKey()]=Object.assign({},S.balance[d.from]);save();return view();
+    case"bsDelete":if(twoStep("bsd",t,"Click again to remove")){delete S.balance[bsKey()];save();view()}return;
+    case"expJson":return offer("financial-backup.json",JSON.stringify(S,null,1),"application/json");
+    case"expCsv":return offer("entries.csv",csv(),"text/csv");
+    case"reset":if(twoStep("reset",t)){S=clone(SEED);save();reindex();toast("Workbook data reloaded");shell()}return;
+    case"wipe":if(twoStep("wipe",t)){S.txns=[];S.balance={};save();reindex();toast("All entries cleared");shell()}return;
+  }
+  if(d.delg){S.groups=S.groups.filter(g=>g.id!==d.delg);save();reindex();return view()}
+  if(d.dell){S.ledgers=S.ledgers.filter(l=>l.id!==d.dell);save();reindex();return view()}
+});
+document.addEventListener("change",e=>{
+  const t=e.target,id=t.id;
+  if(id==="selMonth"){U.m=+t.value;return refresh()}
+  if(id==="selYear"){U.fy=+t.value;return refresh()}
+  if(id==="fType"){fillGroups();return fillLedgers()}
+  if(id==="fGroup"){$("#newGW").hidden=t.value!=="__new";fillLedgers();return}
+  if(id==="fLed"){$("#newLW").hidden=!(t.value==="__new"||$("#fGroup").value==="__new");return}
+  if(id==="flG"){U.filt.g=t.value;U.filt.l="";saveU();return view()}
+  if(id==="flL"){U.filt.l=t.value;saveU();return entryList()}
+  if(id==="zeroChk"){U.showZero=t.checked;saveU();return view()}
+  if(id==="sFy"){const o=selYm();S.settings.fyStart=+t.value;const y=Math.floor(o/12),m=o%12+1;U.m=m;U.fy=m>=fsm()?y:y-1;save();return shell()}
+  if(id==="sRate"){const v=parseFloat(t.value);if(v>0){S.settings.rate=v;save();toast("Dollar rate saved")}return}
+  if(id==="sBsRate"){const v=parseFloat(t.value);if(v>0){S.settings.bsRate=v;save();toast("Balance sheet dollar rate saved")}return}
+  if(t.dataset.mk){const v=U.mkMonth,p=Object.assign({},mkParams(v)),f=t.dataset.mk;p[f]=f==="date"?t.value:(parseFloat(t.value)||0);S.markup=S.markup||{};S.markup[mkKey(v)]=p;save();return view()}
+  if(id==="sScale"){S.settings.scale=t.value;save();return}
+  if(id==="impFile"){const f=t.files[0];if(f){const r=new FileReader();r.onload=()=>importData(String(r.result));r.readAsText(f)}return}
+  if(t.dataset.bs){const k=bsKey();const v=parseFloat(String(t.value).replace(/,/g,""));S.balance[k][t.dataset.bs]=isFinite(v)?v:0;if(S.bsusd&&S.bsusd[k])delete S.bsusd[k][t.dataset.bs];save();return view()}
+  if(t.dataset.rg){const g=GRP.get(t.dataset.rg);if(g&&t.value.trim()){g.name=t.value.trim();save()}return}
+  if(t.dataset.rl){const l=LED.get(t.dataset.rl);if(l&&t.value.trim()){l.name=t.value.trim();save()}return}
+});
+document.addEventListener("input",e=>{if(e.target.id==="fQ"){U.filt.q=e.target.value;entryList()}});
+document.addEventListener("submit",e=>{
+  const f=e.target;
+  if(f.id==="entryForm")return submitEntry(e);
+  e.preventDefault();
+  if(f.id==="newGroupForm"){const n=$("#ngName").value.trim();if(n){S.groups.push({id:uid("g"),name:n,kind:$("#ngKind").value});save();reindex();toast("Group added");view()}}
+  if(f.dataset.addl){const i=f.querySelector("input"),n=i.value.trim();if(n){S.ledgers.push({id:uid("l"),g:f.dataset.addl,name:n});save();reindex();toast("Account added");view()}}
+});
+shell();
+})();
+</script>
